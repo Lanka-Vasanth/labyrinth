@@ -34,5 +34,5 @@ func (world *World) Set(pos Position, tile Tile) {
 }
 
 func (world *World) IsWalkable(pos Position) bool {
-	return world.At(pos).Walkable() && world.InBounds(pos)
+	return world.InBounds(pos) && world.At(pos).Walkable()
 }
