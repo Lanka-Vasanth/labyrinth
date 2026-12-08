@@ -3,7 +3,9 @@ package world
 type World struct {
 	Width  int
 	Height int
-	Tiles  []Tile
+
+	Tiles []Tile
+	Rooms []Room
 }
 
 func New(width int, height int) *World {

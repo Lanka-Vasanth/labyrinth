@@ -14,8 +14,12 @@ func Generate(cfg Config) (*world.World, error) {
 	w := world.New(cfg.Width, cfg.Height)
 
 	rng := rand.New(rand.NewSource(cfg.Seed))
+	roomRNG := rand.New(rand.NewSource(cfg.Seed + 1))
+	loopRNG := rand.New(rand.NewSource(cfg.Seed + 2))
 
 	carveLabyrinth(w, rng)
+	carveRooms(w, cfg.Rooms, roomRNG)
+	carveLoops(w, cfg.Loops, loopRNG)
 
 	return w, nil
 }
