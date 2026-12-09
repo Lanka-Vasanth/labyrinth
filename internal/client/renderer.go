@@ -196,12 +196,14 @@ func DrawExit(screen *ebiten.Image, w *world.World, camera *Camera) {
 		clr = color.RGBA{100, 240, 170, 255}
 	}
 
+	padding := size * 0.125
+
 	vector.FillRect(
 		screen,
-		x+2,
-		y+2,
-		size-4,
-		size-4,
+		x+padding,
+		y+padding,
+		size-2*padding,
+		size-2*padding,
 		clr,
 		false,
 	)

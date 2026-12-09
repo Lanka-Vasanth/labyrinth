@@ -17,12 +17,12 @@ const (
 )
 
 type Game struct {
-	World  *world.World
-	Config generation.Config
-
-	State *gameplay.State
-
-	Camera *Camera
+	World           *world.World
+	Config          generation.Config
+	State           *gameplay.State
+	Camera          *Camera
+	Lighting        *Lighting
+	LightingEnabled bool
 }
 
 func NewGame() (*Game, error) {
@@ -33,15 +33,19 @@ func NewGame() (*Game, error) {
 		return nil, err
 	}
 
+	camera := NewCamera(
+		ScreenWidth,
+		ScreenHeight,
+		CameraZoom,
+	)
+
 	return &Game{
-		World:  world,
-		Config: cfg,
-		State:  gameplay.NewState(world),
-		Camera: NewCamera(
-			ScreenWidth,
-			ScreenHeight,
-			CameraZoom,
-		),
+		World:           world,
+		Config:          cfg,
+		State:           gameplay.NewState(world),
+		Camera:          camera,
+		Lighting:        NewLighting(camera),
+		LightingEnabled: true,
 	}, nil
 }
 
@@ -82,6 +86,10 @@ func (g *Game) updatePlayer() {
 			ebiten.IsKeyPressed(ebiten.KeyArrowRight),
 	}
 
+	if inpututil.IsKeyJustPressed(ebiten.KeyL) {
+		g.LightingEnabled = !g.LightingEnabled
+	}
+
 	gameplay.MovePlayer(
 		g.State.World,
 		g.State.Players[0],
@@ -103,6 +111,10 @@ func (game *Game) Draw(screen *ebiten.Image) {
 
 	DrawWorld(screen, game.World, game.Camera)
 	DrawPlayers(screen, game.State, game.Camera)
+
+	if game.LightingEnabled {
+		game.Lighting.Draw(screen)
+	}
 }
 
 func (game *Game) Layout(outsideWidth int, outsideHeight int) (int, int) {
