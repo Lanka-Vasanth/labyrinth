@@ -25,40 +25,57 @@ var spawnColors = [...]color.RGBA{
 	{90, 200, 200, 255},
 }
 
-func DrawWorld(screen *ebiten.Image, w *world.World) {
-	for y := 0; y < w.Height; y++ {
-		for x := 0; x < w.Width; x++ {
-			tile := w.At(world.Position{X: x, Y: y})
+func DrawWorld(screen *ebiten.Image, w *world.World, camera *Camera) {
+	size := float32(camera.Scale())
 
-			clr := floorColor
+	minX, minY, maxX, maxY := camera.VisibleBounds()
 
-			if tile == world.Wall {
-				clr = wallColor
+	minX = max(0, minX)
+	minY = max(0, minY)
+
+	maxX = min(w.Width, maxX)
+	maxY = min(w.Height, maxY)
+
+	for y := minY; y < maxY; y++ {
+		for x := minX; x < maxX; x++ {
+			pos := world.Position{X: x, Y: y}
+
+			sx, sy := camera.WorldToScreen(
+				float64(x),
+				float64(y),
+			)
+
+			clr := color.RGBA{70, 76, 85, 255}
+
+			if w.At(pos) == world.Floor {
+				clr = color.RGBA{25, 30, 36, 255}
 			}
 
 			vector.FillRect(
 				screen,
-				float32(x*TileSize),
-				float32(y*TileSize),
-				TileSize,
-				TileSize,
+				sx,
+				sy,
+				size,
+				size,
 				clr,
 				false,
 			)
 		}
 	}
 
-	DrawProps(screen, w)
-	DrawSwitches(screen, w)
-	DrawExit(screen, w)
+	DrawProps(screen, w, camera)
+	DrawSwitches(screen, w, camera)
+	DrawExit(screen, w, camera)
 }
 
-func DrawPlayers(screen *ebiten.Image, state *gameplay.State) {
+func DrawPlayers(screen *ebiten.Image, state *gameplay.State, camera *Camera) {
 	for _, player := range state.Players {
-		x := float32(player.X * float64(TileSize))
-		y := float32(player.Y * float64(TileSize))
+		x, y := camera.WorldToScreen(
+			player.X,
+			player.Y,
+		)
 
-		radius := float32(gameplay.PlayerRadius * float64(TileSize))
+		radius := float32(gameplay.PlayerRadius * camera.Scale())
 
 		clr := spawnColors[player.ID%len(spawnColors)]
 
@@ -100,9 +117,16 @@ func DrawPlayers(screen *ebiten.Image, state *gameplay.State) {
 	}
 }
 
-func DrawProps(screen *ebiten.Image, w *world.World) {
+func DrawProps(screen *ebiten.Image, w *world.World, camera *Camera) {
+	scale := float32(camera.Scale())
+
 	for _, prop := range w.Props {
 		def := prop.Definition()
+
+		x, y := camera.WorldToScreen(
+			float64(prop.Position.X),
+			float64(prop.Position.Y),
+		)
 
 		clr := color.RGBA{130, 85, 85, 255}
 
@@ -112,10 +136,10 @@ func DrawProps(screen *ebiten.Image, w *world.World) {
 
 		vector.FillRect(
 			screen,
-			float32(prop.Position.X*TileSize)+1,
-			float32(prop.Position.Y*TileSize)+1,
-			float32(def.Width*TileSize)-2,
-			float32(def.Height*TileSize)-2,
+			x+1,
+			y+1,
+			float32(def.Width)*scale-2,
+			float32(def.Height)*scale-2,
 			clr,
 			false,
 		)
@@ -123,15 +147,14 @@ func DrawProps(screen *ebiten.Image, w *world.World) {
 	}
 }
 
-func DrawSwitches(screen *ebiten.Image, w *world.World) {
+func DrawSwitches(screen *ebiten.Image, w *world.World, camera *Camera) {
 	for _, sw := range w.Switches {
-		x := float32(sw.Position.X*TileSize) +
-			float32(TileSize)/2
+		x, y := camera.WorldToScreen(
+			float64(sw.Position.X)+0.5,
+			float64(sw.Position.Y)+0.5,
+		)
 
-		y := float32(sw.Position.Y*TileSize) +
-			float32(TileSize)/2
-
-		size := float32(TileSize) * 0.35
+		size := float32(camera.Scale()) * 0.35
 
 		clr := color.RGBA{240, 165, 65, 255}
 
@@ -159,8 +182,13 @@ func DrawSwitches(screen *ebiten.Image, w *world.World) {
 	}
 }
 
-func DrawExit(screen *ebiten.Image, w *world.World) {
-	pos := w.Exit.Position
+func DrawExit(screen *ebiten.Image, w *world.World, camera *Camera) {
+	x, y := camera.WorldToScreen(
+		float64(w.Exit.Position.X),
+		float64(w.Exit.Position.Y),
+	)
+
+	size := float32(camera.Scale())
 
 	clr := color.RGBA{190, 190, 210, 255}
 
@@ -170,10 +198,10 @@ func DrawExit(screen *ebiten.Image, w *world.World) {
 
 	vector.FillRect(
 		screen,
-		float32(pos.X*TileSize)+2,
-		float32(pos.Y*TileSize)+2,
-		float32(TileSize)-4,
-		float32(TileSize)-4,
+		x+2,
+		y+2,
+		size-4,
+		size-4,
 		clr,
 		false,
 	)

@@ -1,14 +1,19 @@
 package client
 
 import (
-	"fmt"
+	"image/color"
 
 	"github.com/Lanka-Vasanth/labyrinth/internal/gameplay"
 	"github.com/Lanka-Vasanth/labyrinth/internal/world"
 	"github.com/Lanka-Vasanth/labyrinth/internal/world/generation"
 	"github.com/hajimehoshi/ebiten/v2"
-	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
+)
+
+const (
+	ScreenWidth  = 960
+	ScreenHeight = 720
+	CameraZoom   = 4.0
 )
 
 type Game struct {
@@ -16,6 +21,8 @@ type Game struct {
 	Config generation.Config
 
 	State *gameplay.State
+
+	Camera *Camera
 }
 
 func NewGame() (*Game, error) {
@@ -30,6 +37,11 @@ func NewGame() (*Game, error) {
 		World:  world,
 		Config: cfg,
 		State:  gameplay.NewState(world),
+		Camera: NewCamera(
+			ScreenWidth,
+			ScreenHeight,
+			CameraZoom,
+		),
 	}, nil
 }
 
@@ -79,16 +91,20 @@ func (g *Game) updatePlayer() {
 }
 
 func (game *Game) Draw(screen *ebiten.Image) {
-	DrawWorld(screen, game.World)
-	DrawPlayers(screen, game.State)
+	screen.Fill(color.Black)
 
-	ebitenutil.DebugPrint(
-		screen,
-		fmt.Sprintf("Seed: %d | R: Regenerate", game.Config.Seed),
-	)
+	if len(game.State.Players) == 0 {
+		return
+	}
+
+	player := game.State.Players[0]
+
+	game.Camera.Follow(player.X, player.Y)
+
+	DrawWorld(screen, game.World, game.Camera)
+	DrawPlayers(screen, game.State, game.Camera)
 }
 
-func (game *Game) Layout(_, _ int) (int, int) {
-	return game.World.Width * TileSize,
-		game.World.Height * TileSize
+func (game *Game) Layout(outsideWidth int, outsideHeight int) (int, int) {
+	return ScreenWidth, ScreenHeight
 }
