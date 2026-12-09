@@ -37,4 +37,29 @@ func DrawWorld(screen *ebiten.Image, w *world.World) {
 			)
 		}
 	}
+
+	DrawProps(screen, w)
+}
+
+func DrawProps(screen *ebiten.Image, w *world.World) {
+	for _, prop := range w.Props {
+		def := prop.Definition()
+
+		clr := color.RGBA{130, 85, 85, 255}
+
+		if def.Solid {
+			clr = color.RGBA{155, 120, 75, 255}
+		}
+
+		vector.FillRect(
+			screen,
+			float32(prop.Position.X*TileSize)+1,
+			float32(prop.Position.Y*TileSize)+1,
+			float32(def.Width*TileSize)-2,
+			float32(def.Height*TileSize)-2,
+			clr,
+			false,
+		)
+
+	}
 }

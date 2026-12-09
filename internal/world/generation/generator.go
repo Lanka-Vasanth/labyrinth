@@ -17,13 +17,27 @@ func Generate(cfg Config) (*world.World, error) {
 	rng := rand.New(rand.NewSource(cfg.Seed))
 	roomRNG := rand.New(rand.NewSource(cfg.Seed + 1))
 	loopRNG := rand.New(rand.NewSource(cfg.Seed + 2))
+	propRNG := rand.New(rand.NewSource(cfg.Seed + 3))
 
 	carveLabyrinth(w, rng)
+	if !w.IsConnected() {
+		return nil, fmt.Errorf("disconnected after labyrinth generation")
+	}
+
 	carveRooms(w, cfg.Rooms, roomRNG)
+	if !w.IsConnected() {
+		return nil, fmt.Errorf("disconnected after room generation")
+	}
+
 	carveLoops(w, cfg.Loops, loopRNG)
+	if !w.IsConnected() {
+		return nil, fmt.Errorf("disconnected after loop generation")
+	}
+
+	placeProps(w, cfg.Props, propRNG)
 
 	if !w.IsConnected() {
-		return nil, fmt.Errorf("Genereted world is disconnected")
+		return nil, fmt.Errorf("disconnected after prop generation")
 	}
 
 	return w, nil

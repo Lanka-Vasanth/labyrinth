@@ -20,6 +20,12 @@ type LoopConfig struct {
 	Chance float64
 }
 
+type PropConfig struct {
+	SolidCount      int
+	DecorativeCount int
+	Attempts        int
+}
+
 type Config struct {
 	Width  int
 	Height int
@@ -27,6 +33,7 @@ type Config struct {
 
 	Rooms RoomConfig
 	Loops LoopConfig
+	Props PropConfig
 }
 
 func DefaultConfig() Config {
@@ -50,6 +57,11 @@ func DefaultConfig() Config {
 		},
 		Loops: LoopConfig{
 			Chance: 0.15,
+		},
+		Props: PropConfig{
+			SolidCount:      20,
+			DecorativeCount: 30,
+			Attempts:        500,
 		},
 	}
 }
@@ -92,6 +104,15 @@ func (cfg Config) Validate() error {
 
 	if cfg.Loops.Chance < 0 || cfg.Loops.Chance > 1 {
 		return fmt.Errorf("loop chance must be between 0 and 1")
+	}
+
+	if cfg.Props.SolidCount < 0 ||
+		cfg.Props.DecorativeCount < 0 {
+		return fmt.Errorf("prop counts cannot be negative")
+	}
+
+	if cfg.Props.Attempts < 0 {
+		return fmt.Errorf("prop attempts cannot be negative")
 	}
 
 	return nil

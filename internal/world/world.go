@@ -1,18 +1,30 @@
 package world
 
+type Occupancy uint8
+
+const (
+	Unoccupied Occupancy = iota
+	Decorative
+	Solid
+)
+
 type World struct {
 	Width  int
 	Height int
 
 	Tiles []Tile
 	Rooms []Room
+	Props []Prop
+
+	occupancy []Occupancy
 }
 
 func New(width int, height int) *World {
 	return &World{
-		Width:  width,
-		Height: height,
-		Tiles:  make([]Tile, width*height),
+		Width:     width,
+		Height:    height,
+		Tiles:     make([]Tile, width*height),
+		occupancy: make([]Occupancy, width*height),
 	}
 }
 
@@ -34,5 +46,12 @@ func (world *World) Set(pos Position, tile Tile) {
 }
 
 func (world *World) IsWalkable(pos Position) bool {
-	return world.InBounds(pos) && world.At(pos).Walkable()
+	return world.InBounds(pos) &&
+		world.At(pos).Walkable() &&
+		world.occupancy[world.Index(pos)] != Solid
+}
+
+func (world *World) IsOccupied(pos Position) bool {
+	return world.InBounds(pos) &&
+		world.occupancy[world.Index(pos)] != Unoccupied
 }

@@ -1,0 +1,94 @@
+package generation
+
+import (
+	"math/rand"
+
+	"github.com/Lanka-Vasanth/labyrinth/internal/world"
+)
+
+func randomPropPosition(w *world.World, def world.PropDef, rng *rand.Rand) (world.Position, bool) {
+	if def.RoomOnly {
+		if len(w.Rooms) == 0 {
+			return world.Position{}, false
+		}
+
+		room := w.Rooms[rng.Intn(len(w.Rooms))]
+
+		if def.Width > room.Width ||
+			def.Height > room.Height {
+			return world.Position{}, false
+		}
+
+		return world.Position{
+			X: room.X + rng.Intn(room.Width-def.Width+1),
+			Y: room.Y + rng.Intn(room.Height-def.Height+1),
+		}, true
+	}
+
+	maxX := w.Width - def.Width - 1
+	maxY := w.Height - def.Height - 1
+
+	if maxX < 1 || maxY < 1 {
+		return world.Position{}, false
+	}
+
+	return world.Position{
+		X: 1 + rng.Intn(maxX),
+		Y: 1 + rng.Intn(maxY),
+	}, true
+}
+
+func placePropGroup(w *world.World, kinds []world.PropKind, count int, attempts int, rng *rand.Rand) {
+	if len(kinds) == 0 {
+		return
+	}
+
+	placed := 0
+
+	for attempt := 0; attempt < attempts; attempt++ {
+		if placed >= count {
+			break
+		}
+
+		kind := kinds[rng.Intn(len(kinds))]
+		def := kind.Definition()
+
+		pos, ok := randomPropPosition(w, def, rng)
+
+		if !ok {
+			continue
+		}
+
+		prop := world.Prop{
+			Kind:     kind,
+			Position: pos,
+		}
+
+		if !w.PlaceProp(prop) {
+			continue
+		}
+
+		if def.Solid && !w.IsConnected() {
+			w.RemoveLastProp()
+			continue
+		}
+
+		placed++
+	}
+}
+
+func placeProps(w *world.World, cfg PropConfig, rng *rand.Rand) {
+	var solidKinds []world.PropKind
+	var decorativeKinds []world.PropKind
+
+	for _, kind := range world.PropKinds() {
+		if kind.Definition().Solid {
+			solidKinds = append(solidKinds, kind)
+		} else {
+			decorativeKinds = append(decorativeKinds, kind)
+		}
+	}
+
+	placePropGroup(w, solidKinds, cfg.SolidCount, cfg.Attempts, rng)
+	placePropGroup(w, decorativeKinds, cfg.DecorativeCount, cfg.Attempts, rng)
+}
