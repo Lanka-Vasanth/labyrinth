@@ -12,10 +12,13 @@ type World struct {
 	Width  int
 	Height int
 
-	Tiles  []Tile
-	Rooms  []Room
-	Props  []Prop
-	Spawns []Position
+	Tiles []Tile
+	Rooms []Room
+	Props []Prop
+
+	Spawns   []Position
+	Switches []Switch
+	Exit     Exit
 
 	occupancy []Occupancy
 }

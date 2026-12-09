@@ -48,6 +48,8 @@ func DrawWorld(screen *ebiten.Image, w *world.World) {
 	}
 
 	DrawProps(screen, w)
+	DrawSwitches(screen, w)
+	DrawExit(screen, w)
 	DrawSpawns(screen, w)
 }
 
@@ -91,4 +93,60 @@ func DrawSpawns(screen *ebiten.Image, w *world.World) {
 			false,
 		)
 	}
+}
+
+func DrawSwitches(screen *ebiten.Image, w *world.World) {
+	for _, sw := range w.Switches {
+		x := float32(sw.Position.X*TileSize) +
+			float32(TileSize)/2
+
+		y := float32(sw.Position.Y*TileSize) +
+			float32(TileSize)/2
+
+		size := float32(TileSize) * 0.35
+
+		clr := color.RGBA{240, 165, 65, 255}
+
+		if sw.Activated {
+			clr = color.RGBA{100, 220, 130, 255}
+		}
+
+		var path vector.Path
+
+		path.MoveTo(x, y-size)
+		path.LineTo(x+size, y)
+		path.LineTo(x, y+size)
+		path.LineTo(x-size, y)
+		path.Close()
+
+		vector.FillRect(
+			screen,
+			x-size,
+			y-size,
+			size*2,
+			size*2,
+			clr,
+			false,
+		)
+	}
+}
+
+func DrawExit(screen *ebiten.Image, w *world.World) {
+	pos := w.Exit.Position
+
+	clr := color.RGBA{190, 190, 210, 255}
+
+	if w.Exit.Unlocked {
+		clr = color.RGBA{100, 240, 170, 255}
+	}
+
+	vector.FillRect(
+		screen,
+		float32(pos.X*TileSize)+2,
+		float32(pos.Y*TileSize)+2,
+		float32(TileSize)-4,
+		float32(TileSize)-4,
+		clr,
+		false,
+	)
 }

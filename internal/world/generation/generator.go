@@ -19,6 +19,7 @@ func Generate(cfg Config) (*world.World, error) {
 	loopRNG := rand.New(rand.NewSource(cfg.Seed + 2))
 	propRNG := rand.New(rand.NewSource(cfg.Seed + 3))
 	spawnRNG := rand.New(rand.NewSource(cfg.Seed + 4))
+	objectiveRNG := rand.New(rand.NewSource(cfg.Seed + 5))
 
 	carveLabyrinth(w, rng)
 	if !w.IsConnected() {
@@ -42,6 +43,10 @@ func Generate(cfg Config) (*world.World, error) {
 	}
 
 	if err := placeSpawns(w, cfg.PlayerCount, spawnRNG); err != nil {
+		return nil, err
+	}
+
+	if err := placeObjectives(w, cfg.PlayerCount, objectiveRNG); err != nil {
 		return nil, err
 	}
 
