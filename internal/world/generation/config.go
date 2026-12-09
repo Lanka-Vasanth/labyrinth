@@ -42,7 +42,7 @@ func DefaultConfig() Config {
 		Width:       41,
 		Height:      41,
 		Seed:        42,
-		PlayerCount: 6,
+		PlayerCount: 3,
 
 		Rooms: RoomConfig{
 			Count:    8,

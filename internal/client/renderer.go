@@ -70,6 +70,10 @@ func DrawWorld(screen *ebiten.Image, w *world.World, camera *Camera) {
 
 func DrawPlayers(screen *ebiten.Image, state *gameplay.State, camera *Camera) {
 	for _, player := range state.Players {
+		if player.Escaped {
+			continue
+		}
+
 		x, y := camera.WorldToScreen(
 			player.X,
 			player.Y,
@@ -183,6 +187,10 @@ func DrawSwitches(screen *ebiten.Image, w *world.World, camera *Camera) {
 }
 
 func DrawExit(screen *ebiten.Image, w *world.World, camera *Camera) {
+	if !w.Exit.Unlocked {
+		return
+	}
+
 	x, y := camera.WorldToScreen(
 		float64(w.Exit.Position.X),
 		float64(w.Exit.Position.Y),

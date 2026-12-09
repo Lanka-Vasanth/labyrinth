@@ -14,6 +14,9 @@ type MoveInput struct {
 }
 
 func MovePlayer(w *world.World, player *Player, input MoveInput, dt float64) {
+	if player.Escaped {
+		return
+	}
 	var dx float64
 	var dy float64
 

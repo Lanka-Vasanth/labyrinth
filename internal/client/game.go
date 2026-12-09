@@ -2,9 +2,9 @@ package client
 
 import (
 	"image/color"
+	"time"
 
 	"github.com/Lanka-Vasanth/labyrinth/internal/gameplay"
-	"github.com/Lanka-Vasanth/labyrinth/internal/world"
 	"github.com/Lanka-Vasanth/labyrinth/internal/world/generation"
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
@@ -16,13 +16,15 @@ const (
 	CameraZoom   = 4.0
 )
 
+const TickDuration = time.Second / 60
+
 type Game struct {
-	World           *world.World
-	Config          generation.Config
-	State           *gameplay.State
-	Camera          *Camera
-	Lighting        *Lighting
-	LightingEnabled bool
+	Config           generation.Config
+	State            *gameplay.State
+	Camera           *Camera
+	Lighting         *Lighting
+	LightingEnabled  bool
+	LocalPlayerIndex int // REMOVE AFTER DONE
 }
 
 func NewGame() (*Game, error) {
@@ -40,7 +42,6 @@ func NewGame() (*Game, error) {
 	)
 
 	return &Game{
-		World:           world,
 		Config:          cfg,
 		State:           gameplay.NewState(world),
 		Camera:          camera,
@@ -58,20 +59,45 @@ func (game *Game) Update() error {
 			return err
 		}
 
-		game.World = world
 		game.State = gameplay.NewState(world)
+		game.LocalPlayerIndex = 0
+	}
+
+	if inpututil.IsKeyJustPressed(ebiten.KeyL) {
+		game.LightingEnabled = !game.LightingEnabled
+	}
+
+	if inpututil.IsKeyJustPressed(ebiten.KeyTab) {
+		count := len(game.State.Players)
+
+		if count > 0 {
+			game.LocalPlayerIndex =
+				(game.LocalPlayerIndex + 1) % count
+		}
+	}
+
+	game.State.Update(TickDuration)
+
+	if game.State.Phase == gameplay.PhaseFinished {
+		return nil
+	}
+
+	if len(game.State.Players) == 0 {
+		return nil
 	}
 
 	game.updatePlayer()
 
+	player := game.State.Players[game.LocalPlayerIndex]
+
+	if inpututil.IsKeyJustPressed(ebiten.KeyE) {
+		game.State.Interact(player.ID)
+	}
+
 	return nil
 }
 
-func (g *Game) updatePlayer() {
-	if len(g.State.Players) == 0 {
-		return
-	}
-
+func (game *Game) updatePlayer() {
 	input := gameplay.MoveInput{
 		Up: ebiten.IsKeyPressed(ebiten.KeyW) ||
 			ebiten.IsKeyPressed(ebiten.KeyArrowUp),
@@ -86,15 +112,11 @@ func (g *Game) updatePlayer() {
 			ebiten.IsKeyPressed(ebiten.KeyArrowRight),
 	}
 
-	if inpututil.IsKeyJustPressed(ebiten.KeyL) {
-		g.LightingEnabled = !g.LightingEnabled
-	}
-
 	gameplay.MovePlayer(
-		g.State.World,
-		g.State.Players[0],
+		game.State.World,
+		game.State.Players[game.LocalPlayerIndex],
 		input,
-		1.0/60.0,
+		TickDuration.Seconds(),
 	)
 }
 
@@ -105,16 +127,18 @@ func (game *Game) Draw(screen *ebiten.Image) {
 		return
 	}
 
-	player := game.State.Players[0]
+	player := game.State.Players[game.LocalPlayerIndex]
 
 	game.Camera.Follow(player.X, player.Y)
 
-	DrawWorld(screen, game.World, game.Camera)
+	DrawWorld(screen, game.State.World, game.Camera)
 	DrawPlayers(screen, game.State, game.Camera)
 
 	if game.LightingEnabled {
 		game.Lighting.Draw(screen)
 	}
+
+	DrawHUD(screen, game.State)
 }
 
 func (game *Game) Layout(outsideWidth int, outsideHeight int) (int, int) {

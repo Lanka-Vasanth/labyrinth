@@ -1,0 +1,99 @@
+package gameplay
+
+import (
+	"math"
+
+	"github.com/Lanka-Vasanth/labyrinth/internal/world"
+)
+
+func distanceToTile(player *Player, pos world.Position) float64 {
+	x := float64(pos.X) + 0.5
+	y := float64(pos.Y) + 0.5
+
+	return math.Hypot(
+		player.X-x,
+		player.Y-y,
+	)
+}
+
+func (state *State) activateSwitch(player *Player) bool {
+	nearestIndex := -1
+	nearestDistance := math.Inf(1)
+
+	for i, sw := range state.World.Switches {
+		if sw.Activated {
+			continue
+		}
+
+		distance := distanceToTile(player, sw.Position)
+
+		if distance > state.Config.InteractionRange {
+			continue
+		}
+
+		if distance < nearestDistance {
+			nearestIndex = i
+			nearestDistance = distance
+		}
+	}
+
+	if nearestIndex == -1 {
+		return false
+	}
+
+	state.World.Switches[nearestIndex].Activated = true
+
+	if state.AllSwitchesActivated() {
+		state.beginEscape()
+	}
+
+	return true
+}
+
+func (state *State) escapePlayer(player *Player) bool {
+	if !state.World.Exit.Unlocked {
+		return false
+	}
+
+	distance := distanceToTile(player, state.World.Exit.Position)
+
+	if distance > state.Config.InteractionRange {
+		return false
+	}
+
+	player.Escaped = true
+
+	if state.AllPlayersEscaped() {
+		state.finish()
+	}
+
+	return true
+}
+
+func (state *State) Interact(playerID int) bool {
+	if state.Phase == PhaseFinished {
+		return false
+	}
+
+	var player *Player
+
+	for _, p := range state.Players {
+		if p.ID == playerID {
+			player = p
+			break
+		}
+	}
+
+	if player == nil || player.Escaped {
+		return false
+	}
+
+	switch state.Phase {
+	case PhaseExploration:
+		return state.activateSwitch(player)
+	case PhaseEscape:
+		return state.escapePlayer(player)
+	}
+
+	return false
+}

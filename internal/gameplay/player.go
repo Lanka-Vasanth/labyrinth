@@ -23,6 +23,8 @@ type Player struct {
 	Y float64
 
 	Facing Direction
+
+	Escaped bool
 }
 
 func NewPlayer(id int, spawn world.Position) *Player {
