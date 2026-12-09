@@ -18,6 +18,7 @@ func Generate(cfg Config) (*world.World, error) {
 	roomRNG := rand.New(rand.NewSource(cfg.Seed + 1))
 	loopRNG := rand.New(rand.NewSource(cfg.Seed + 2))
 	propRNG := rand.New(rand.NewSource(cfg.Seed + 3))
+	spawnRNG := rand.New(rand.NewSource(cfg.Seed + 4))
 
 	carveLabyrinth(w, rng)
 	if !w.IsConnected() {
@@ -38,6 +39,10 @@ func Generate(cfg Config) (*world.World, error) {
 
 	if !w.IsConnected() {
 		return nil, fmt.Errorf("disconnected after prop generation")
+	}
+
+	if err := placeSpawns(w, cfg.PlayerCount, spawnRNG); err != nil {
+		return nil, err
 	}
 
 	return w, nil

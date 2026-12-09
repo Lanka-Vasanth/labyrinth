@@ -27,9 +27,10 @@ type PropConfig struct {
 }
 
 type Config struct {
-	Width  int
-	Height int
-	Seed   int64
+	Width       int
+	Height      int
+	Seed        int64
+	PlayerCount int
 
 	Rooms RoomConfig
 	Loops LoopConfig
@@ -38,9 +39,10 @@ type Config struct {
 
 func DefaultConfig() Config {
 	return Config{
-		Width:  41,
-		Height: 41,
-		Seed:   42,
+		Width:       41,
+		Height:      41,
+		Seed:        42,
+		PlayerCount: 6,
 
 		Rooms: RoomConfig{
 			Count:    8,

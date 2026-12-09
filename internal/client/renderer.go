@@ -15,6 +15,15 @@ var (
 	floorColor = color.RGBA{25, 30, 36, 255}
 )
 
+var spawnColors = [...]color.RGBA{
+	{220, 90, 90, 255},
+	{90, 140, 220, 255},
+	{90, 200, 120, 255},
+	{220, 190, 90, 255},
+	{170, 110, 220, 255},
+	{90, 200, 200, 255},
+}
+
 func DrawWorld(screen *ebiten.Image, w *world.World) {
 	for y := 0; y < w.Height; y++ {
 		for x := 0; x < w.Width; x++ {
@@ -39,6 +48,7 @@ func DrawWorld(screen *ebiten.Image, w *world.World) {
 	}
 
 	DrawProps(screen, w)
+	DrawSpawns(screen, w)
 }
 
 func DrawProps(screen *ebiten.Image, w *world.World) {
@@ -61,5 +71,24 @@ func DrawProps(screen *ebiten.Image, w *world.World) {
 			false,
 		)
 
+	}
+}
+
+func DrawSpawns(screen *ebiten.Image, w *world.World) {
+	for i, pos := range w.Spawns {
+		x := float32(pos.X*TileSize) +
+			float32(TileSize)/2
+
+		y := float32(pos.Y*TileSize) +
+			float32(TileSize)/2
+
+		vector.FillCircle(
+			screen,
+			x,
+			y,
+			float32(TileSize)*0.35,
+			spawnColors[i%len(spawnColors)],
+			false,
+		)
 	}
 }
