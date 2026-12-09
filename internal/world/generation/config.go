@@ -56,11 +56,42 @@ func DefaultConfig() Config {
 
 func (cfg Config) Validate() error {
 	if cfg.Width < 5 || cfg.Height < 5 {
-		return fmt.Errorf("World Dimensions too small")
+		return fmt.Errorf("world dimensions too small")
 	}
 
 	if cfg.Width%2 == 0 || cfg.Height%2 == 0 {
-		return fmt.Errorf("World dimensions must be odd")
+		return fmt.Errorf("world dimensions must be odd")
+	}
+
+	rooms := cfg.Rooms
+
+	if rooms.Count < 0 || rooms.Attempts < 0 {
+		return fmt.Errorf("invalid room count or attempts")
+	}
+
+	if rooms.MinWidth < 1 || rooms.MinHeight < 1 {
+		return fmt.Errorf("room dimensions must be positive")
+	}
+
+	if rooms.MaxWidth < rooms.MinWidth ||
+		rooms.MaxHeight < rooms.MinHeight {
+		return fmt.Errorf("invalid room dimension range")
+	}
+
+	if rooms.MinSpacing < 0 {
+		return fmt.Errorf("room spacing cannot be negative")
+	}
+
+	if rooms.MinEntrances < 1 {
+		return fmt.Errorf("rooms must have at least one entrance")
+	}
+
+	if rooms.MaxCoverage < 0 || rooms.MaxCoverage > 1 {
+		return fmt.Errorf("room coverage must be between 0 and 1")
+	}
+
+	if cfg.Loops.Chance < 0 || cfg.Loops.Chance > 1 {
+		return fmt.Errorf("loop chance must be between 0 and 1")
 	}
 
 	return nil

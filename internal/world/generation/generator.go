@@ -1,6 +1,7 @@
 package generation
 
 import (
+	"fmt"
 	"math/rand"
 
 	"github.com/Lanka-Vasanth/labyrinth/internal/world"
@@ -20,6 +21,10 @@ func Generate(cfg Config) (*world.World, error) {
 	carveLabyrinth(w, rng)
 	carveRooms(w, cfg.Rooms, roomRNG)
 	carveLoops(w, cfg.Loops, loopRNG)
+
+	if !w.IsConnected() {
+		return nil, fmt.Errorf("Genereted world is disconnected")
+	}
 
 	return w, nil
 }
