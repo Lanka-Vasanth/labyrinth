@@ -3,6 +3,7 @@ package client
 import (
 	"image/color"
 
+	"github.com/Lanka-Vasanth/labyrinth/internal/gameplay"
 	"github.com/Lanka-Vasanth/labyrinth/internal/world"
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
@@ -50,7 +51,53 @@ func DrawWorld(screen *ebiten.Image, w *world.World) {
 	DrawProps(screen, w)
 	DrawSwitches(screen, w)
 	DrawExit(screen, w)
-	DrawSpawns(screen, w)
+}
+
+func DrawPlayers(screen *ebiten.Image, state *gameplay.State) {
+	for _, player := range state.Players {
+		x := float32(player.X * float64(TileSize))
+		y := float32(player.Y * float64(TileSize))
+
+		radius := float32(gameplay.PlayerRadius * float64(TileSize))
+
+		clr := spawnColors[player.ID%len(spawnColors)]
+
+		vector.FillCircle(
+			screen,
+			x,
+			y,
+			radius,
+			clr,
+			false,
+		)
+
+		fx, fy := x, y
+
+		switch player.Facing {
+		case gameplay.North:
+			fy -= radius
+
+		case gameplay.South:
+			fy += radius
+
+		case gameplay.East:
+			fx += radius
+
+		case gameplay.West:
+			fx -= radius
+		}
+
+		vector.StrokeLine(
+			screen,
+			x,
+			y,
+			fx,
+			fy,
+			2,
+			color.White,
+			false,
+		)
+	}
 }
 
 func DrawProps(screen *ebiten.Image, w *world.World) {
@@ -73,25 +120,6 @@ func DrawProps(screen *ebiten.Image, w *world.World) {
 			false,
 		)
 
-	}
-}
-
-func DrawSpawns(screen *ebiten.Image, w *world.World) {
-	for i, pos := range w.Spawns {
-		x := float32(pos.X*TileSize) +
-			float32(TileSize)/2
-
-		y := float32(pos.Y*TileSize) +
-			float32(TileSize)/2
-
-		vector.FillCircle(
-			screen,
-			x,
-			y,
-			float32(TileSize)*0.35,
-			spawnColors[i%len(spawnColors)],
-			false,
-		)
 	}
 }
 
