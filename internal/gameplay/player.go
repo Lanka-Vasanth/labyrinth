@@ -12,7 +12,7 @@ const (
 )
 
 const (
-	PlayerSpeed  = 4.0
+	PlayerSpeed  = 2.0
 	PlayerRadius = 0.28
 )
 
