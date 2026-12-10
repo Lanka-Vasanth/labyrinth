@@ -114,3 +114,17 @@ func (state *State) Update(dt time.Duration) {
 		state.finish()
 	}
 }
+
+func (state *State) MovePlayer(playerID int, input MoveInput, dt float64) {
+	if state.Phase == PhaseFinished {
+		return
+	}
+
+	player := state.PlayerByID(playerID)
+
+	if player == nil || player.Escaped {
+		return
+	}
+
+	movePlayer(state.World, player, input, dt)
+}

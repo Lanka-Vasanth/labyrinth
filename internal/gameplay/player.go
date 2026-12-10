@@ -25,6 +25,9 @@ type Player struct {
 	Facing Direction
 
 	Escaped bool
+
+	moving bool
+	target world.Position
 }
 
 func NewPlayer(id int, spawn world.Position) *Player {

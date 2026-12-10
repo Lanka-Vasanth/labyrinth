@@ -122,12 +122,9 @@ func (game *Game) updatePlayer() {
 			ebiten.IsKeyPressed(ebiten.KeyArrowRight),
 	}
 
-	gameplay.MovePlayer(
-		game.State.World,
-		game.State.Players[game.LocalPlayerIndex],
-		input,
-		TickDuration.Seconds(),
-	)
+	player := game.State.Players[game.LocalPlayerIndex]
+
+	game.State.MovePlayer(player.ID, input, TickDuration.Seconds())
 }
 
 func (game *Game) Draw(screen *ebiten.Image) {

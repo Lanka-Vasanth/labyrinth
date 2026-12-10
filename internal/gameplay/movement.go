@@ -13,55 +13,138 @@ type MoveInput struct {
 	Right bool
 }
 
-func MovePlayer(w *world.World, player *Player, input MoveInput, dt float64) {
-	if player.Escaped {
-		return
-	}
-	var dx float64
-	var dy float64
+func (input MoveInput) Direction(facing Direction) (Direction, bool) {
+	up := input.Up && !input.Down
+	down := input.Down && !input.Up
+	left := input.Left && !input.Right
+	right := input.Right && !input.Left
 
-	if input.Up {
-		dy--
-	}
-
-	if input.Down {
-		dy++
-	}
-	if input.Left {
-		dx--
-	}
-	if input.Right {
-		dx++
-	}
-
-	if dx == 0 && dy == 0 {
-		return
-	}
-
-	if math.Abs(dx) > math.Abs(dy) {
-		if dx > 0 {
-			player.Facing = East
-		} else {
-			player.Facing = West
+	switch facing {
+	case North:
+		if up {
+			return North, true
 		}
-	} else {
-		if dy > 0 {
-			player.Facing = South
-		} else {
-			player.Facing = North
+	case South:
+		if down {
+			return South, true
+		}
+	case West:
+		if left {
+			return West, true
+		}
+	case East:
+		if right {
+			return East, true
 		}
 	}
 
-	length := math.Hypot(dx, dy)
-
-	dx = dx / length * PlayerSpeed * dt
-	dy = dy / length * PlayerSpeed * dt
-
-	if CanOccupy(w, player.X+dx, player.Y, PlayerRadius) {
-		player.X += dx
+	switch {
+	case up:
+		return North, true
+	case down:
+		return South, true
+	case left:
+		return West, true
+	case right:
+		return East, true
 	}
 
-	if CanOccupy(w, player.X, player.Y+dy, PlayerRadius) {
-		player.Y += dy
+	return facing, false
+}
+
+func oppositeDirection(direction Direction) Direction {
+	switch direction {
+	case North:
+		return South
+	case South:
+		return North
+	case East:
+		return West
+	case West:
+		return East
+	}
+
+	return direction
+}
+
+func directionOffset(direction Direction) world.Position {
+	switch direction {
+	case North:
+		return world.Position{Y: -1}
+	case South:
+		return world.Position{Y: 1}
+	case East:
+		return world.Position{X: 1}
+	case West:
+		return world.Position{X: -1}
+	}
+
+	return world.Position{}
+}
+
+func movePlayer(w *world.World, player *Player, input MoveInput, dt float64) {
+	if player.Escaped || dt <= 0 {
+		return
+	}
+
+	if player.moving {
+		direction, ok := input.Direction(player.Facing)
+
+		if ok && direction == oppositeDirection(player.Facing) {
+			player.target = player.target.Add(directionOffset(direction))
+
+			player.Facing = direction
+		}
+	}
+
+	remaining := PlayerSpeed * dt
+
+	for remaining > 0 {
+		if !player.moving {
+			direction, ok := input.Direction(player.Facing)
+
+			if !ok {
+				return
+			}
+
+			current := world.Position{
+				X: int(math.Floor(player.X)),
+				Y: int(math.Floor(player.Y)),
+			}
+
+			target := current.Add(directionOffset(direction))
+
+			player.Facing = direction
+
+			if !w.IsWalkable(target) {
+				return
+			}
+
+			player.target = target
+			player.moving = true
+		}
+
+		targetX := float64(player.target.X) + 0.5
+		targetY := float64(player.target.Y) + 0.5
+
+		dx := targetX - player.X
+		dy := targetY - player.Y
+
+		distance := math.Abs(dx) + math.Abs(dy)
+
+		if remaining >= distance {
+			player.X = targetX
+			player.Y = targetY
+
+			player.moving = false
+			remaining -= distance
+
+			continue
+		}
+
+		player.X += dx / distance * remaining
+		player.Y += dy / distance * remaining
+
+		return
 	}
 }
