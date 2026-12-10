@@ -216,3 +216,75 @@ func DrawExit(screen *ebiten.Image, w *world.World, camera *Camera) {
 		false,
 	)
 }
+
+func DrawMarkers(screen *ebiten.Image, state *gameplay.State, camera *Camera) {
+	scale := float32(camera.Scale())
+
+	for _, marker := range state.Markers {
+		x, y := camera.WorldToScreen(
+			float64(marker.Position.X)+0.5,
+			float64(marker.Position.Y)+0.5,
+		)
+
+		clr := spawnColors[marker.OwnerID%len(spawnColors)]
+
+		var dx float32
+		var dy float32
+
+		switch marker.Direction {
+		case gameplay.North:
+			dy = -1
+		case gameplay.South:
+			dy = 1
+		case gameplay.East:
+			dx = 1
+		case gameplay.West:
+			dx = -1
+		}
+
+		length := scale * 0.25
+		head := scale * 0.15
+		thickness := scale * 0.055
+
+		startX := x - dx*length
+		startY := y - dy*length
+
+		endX := x + dx*length
+		endY := y + dy*length
+
+		vector.StrokeLine(
+			screen,
+			startX, startY,
+			endX, endY,
+			thickness,
+			clr,
+			false,
+		)
+
+		baseX := endX - dx*head
+		baseY := endY - dy*head
+
+		px := -dy
+		py := dx
+
+		vector.StrokeLine(
+			screen,
+			endX, endY,
+			baseX+px*head,
+			baseY+py*head,
+			thickness,
+			clr,
+			false,
+		)
+
+		vector.StrokeLine(
+			screen,
+			endX, endY,
+			baseX-px*head,
+			baseY-py*head,
+			thickness,
+			clr,
+			false,
+		)
+	}
+}

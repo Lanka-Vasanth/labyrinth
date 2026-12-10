@@ -13,6 +13,7 @@ import (
 func DrawHUD(
 	screen *ebiten.Image,
 	state *gameplay.State,
+	localPlayerID int,
 ) {
 	text := fmt.Sprintf(
 		"Phase: %s\nSwitches: %d/%d\nEscaped: %d/%d",
@@ -53,6 +54,12 @@ func DrawHUD(
 
 		text += "\nPress R to restart"
 	}
+
+	text += fmt.Sprintf(
+		"\nMarkers: %d/%d",
+		state.RemainingMarkers(localPlayerID),
+		state.Config.MarkerLimit,
+	)
 
 	ebitenutil.DebugPrint(screen, text)
 }

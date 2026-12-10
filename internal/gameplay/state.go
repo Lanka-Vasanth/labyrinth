@@ -14,6 +14,7 @@ type State struct {
 	Phase  Phase
 
 	EscapeRemaining time.Duration
+	Markers         []Marker
 }
 
 func NewState(w *world.World) *State {
@@ -80,6 +81,16 @@ func (state *State) beginEscape() {
 	state.Phase = PhaseEscape
 
 	state.EscapeRemaining = state.Config.EscapeDuration
+}
+
+func (state *State) PlayerByID(id int) *Player {
+	for _, player := range state.Players {
+		if player.ID == id {
+			return player
+		}
+	}
+
+	return nil
 }
 
 func (state *State) finish() {

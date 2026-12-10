@@ -94,6 +94,10 @@ func (game *Game) Update() error {
 		game.State.Interact(player.ID)
 	}
 
+	if inpututil.IsKeyJustPressed(ebiten.KeyQ) {
+		game.State.PlaceMarker(player.ID)
+	}
+
 	return nil
 }
 
@@ -132,13 +136,16 @@ func (game *Game) Draw(screen *ebiten.Image) {
 	game.Camera.Follow(player.X, player.Y)
 
 	DrawWorld(screen, game.State.World, game.Camera)
+
+	DrawMarkers(screen, game.State, game.Camera)
+
 	DrawPlayers(screen, game.State, game.Camera)
 
 	if game.LightingEnabled {
 		game.Lighting.Draw(screen)
 	}
 
-	DrawHUD(screen, game.State)
+	DrawHUD(screen, game.State, player.ID)
 }
 
 func (game *Game) Layout(outsideWidth int, outsideHeight int) (int, int) {

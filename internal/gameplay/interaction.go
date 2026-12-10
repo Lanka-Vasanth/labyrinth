@@ -77,12 +77,7 @@ func (state *State) Interact(playerID int) bool {
 
 	var player *Player
 
-	for _, p := range state.Players {
-		if p.ID == playerID {
-			player = p
-			break
-		}
-	}
+	player = state.PlayerByID(playerID)
 
 	if player == nil || player.Escaped {
 		return false
@@ -90,10 +85,15 @@ func (state *State) Interact(playerID int) bool {
 
 	switch state.Phase {
 	case PhaseExploration:
-		return state.activateSwitch(player)
+		if state.activateSwitch(player) {
+			return state.activateSwitch(player)
+		}
+
 	case PhaseEscape:
-		return state.escapePlayer(player)
+		if state.escapePlayer(player) {
+			return state.escapePlayer(player)
+		}
 	}
 
-	return false
+	return state.retrieveMarker(player)
 }
