@@ -2,7 +2,6 @@ package client
 
 import (
 	"image/color"
-	"time"
 
 	"github.com/Lanka-Vasanth/labyrinth/internal/gameplay"
 	"github.com/Lanka-Vasanth/labyrinth/internal/world/generation"
@@ -13,8 +12,6 @@ import (
 const (
 	CameraZoom = 4.0
 )
-
-const TickDuration = time.Second / 60
 
 type Game struct {
 	Config           generation.Config
@@ -82,7 +79,7 @@ func (game *Game) Update() error {
 		}
 	}
 
-	game.State.Update(TickDuration)
+	game.State.Update(gameplay.TickDuration)
 
 	if game.State.Phase == gameplay.PhaseFinished {
 		return nil
@@ -124,7 +121,7 @@ func (game *Game) updatePlayer() {
 
 	player := game.State.Players[game.LocalPlayerIndex]
 
-	game.State.MovePlayer(player.ID, input, TickDuration.Seconds())
+	game.State.MovePlayer(player.ID, input, gameplay.TickDuration.Seconds())
 }
 
 func (game *Game) Draw(screen *ebiten.Image) {

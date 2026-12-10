@@ -45,10 +45,6 @@ func (state *State) CanPlaceMarker(pos world.Position) bool {
 		}
 	}
 
-	if state.World.Exit.Position == pos {
-		return false
-	}
-
 	return true
 }
 

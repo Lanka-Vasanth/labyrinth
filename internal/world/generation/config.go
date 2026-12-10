@@ -2,6 +2,11 @@ package generation
 
 import "fmt"
 
+const (
+	MinPlayers = 2
+	MaxPlayers = 6
+)
+
 type RoomConfig struct {
 	Count    int
 	Attempts int
@@ -69,6 +74,15 @@ func DefaultConfig() Config {
 }
 
 func (cfg Config) Validate() error {
+	if cfg.PlayerCount < MinPlayers ||
+		cfg.PlayerCount > MaxPlayers {
+		return fmt.Errorf(
+			"player count must be between %d and %d",
+			MinPlayers,
+			MaxPlayers,
+		)
+	}
+
 	if cfg.Width < 5 || cfg.Height < 5 {
 		return fmt.Errorf("world dimensions too small")
 	}
