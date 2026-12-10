@@ -11,9 +11,7 @@ import (
 )
 
 const (
-	ScreenWidth  = 960
-	ScreenHeight = 720
-	CameraZoom   = 4.0
+	CameraZoom = 4.0
 )
 
 const TickDuration = time.Second / 60
@@ -25,6 +23,7 @@ type Game struct {
 	Lighting         *Lighting
 	LightingEnabled  bool
 	LocalPlayerIndex int // REMOVE AFTER DONE
+	Viewport         *ebiten.Image
 }
 
 func NewGame() (*Game, error) {
@@ -36,15 +35,22 @@ func NewGame() (*Game, error) {
 	}
 
 	camera := NewCamera(
-		ScreenWidth,
-		ScreenHeight,
+		ViewportWidth,
+		ViewportHeight,
 		CameraZoom,
 	)
 
 	return &Game{
-		Config:          cfg,
-		State:           gameplay.NewState(world),
-		Camera:          camera,
+		Config: cfg,
+		State:  gameplay.NewState(world),
+
+		Camera: camera,
+
+		Viewport: ebiten.NewImage(
+			ViewportWidth,
+			ViewportHeight,
+		),
+
 		Lighting:        NewLighting(camera),
 		LightingEnabled: true,
 	}, nil
@@ -125,7 +131,7 @@ func (game *Game) updatePlayer() {
 }
 
 func (game *Game) Draw(screen *ebiten.Image) {
-	screen.Fill(color.Black)
+	screen.Fill(color.RGBA{18, 16, 15, 255})
 
 	if len(game.State.Players) == 0 {
 		return
@@ -135,15 +141,26 @@ func (game *Game) Draw(screen *ebiten.Image) {
 
 	game.Camera.Follow(player.X, player.Y)
 
-	DrawWorld(screen, game.State.World, game.Camera)
+	game.Viewport.Fill(color.Black)
 
-	DrawMarkers(screen, game.State, game.Camera)
+	DrawWorld(game.Viewport, game.State.World, game.Camera)
 
-	DrawPlayers(screen, game.State, game.Camera)
+	DrawMarkers(game.Viewport, game.State, game.Camera)
+
+	DrawPlayers(game.Viewport, game.State, game.Camera)
 
 	if game.LightingEnabled {
-		game.Lighting.Draw(screen)
+		game.Lighting.Draw(game.Viewport)
 	}
+
+	options := &ebiten.DrawImageOptions{}
+
+	options.GeoM.Translate(
+		float64(ViewportX),
+		float64(ViewportY),
+	)
+
+	screen.DrawImage(game.Viewport, options)
 
 	DrawHUD(screen, game.State, player.ID)
 }
