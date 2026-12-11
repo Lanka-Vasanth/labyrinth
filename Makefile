@@ -1,7 +1,8 @@
 APP := labyrinth
 BUILD_DIR := bin
+WEB_DIR := $(BUILD_DIR)/web
 
-.PHONY: run build test fmt vet tidy clean run-server build-server run-online
+.PHONY: run build test fmt vet tidy clean run-server build-server run-online build-web run-web
 
 run:
 	go run ./cmd/client
@@ -19,6 +20,15 @@ build-server:
 
 run-online:
 	go run ./cmd/client -server ws://localhost:8080/ws
+
+build-web:
+	mkdir -p $(WEB_DIR)
+	GOOS=js GOARCH=wasm go build -o $(WEB_DIR)/$(APP).wasm ./cmd/client
+	cp "$$(go env GOROOT)/lib/wasm/wasm_exec.js" $(WEB_DIR)/
+	cp web/index.html $(WEB_DIR)/
+
+run-web: build-web
+	go run ./cmd/server
 
 test:
 	go test -v ./...

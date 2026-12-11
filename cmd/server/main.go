@@ -43,6 +43,11 @@ func main() {
 		w.Write([]byte("OK\n"))
 	})
 
+	mux.Handle(
+		"GET /",
+		http.FileServer(http.Dir("bin/web")),
+	)
+
 	httpServer := &http.Server{
 		Addr:              ":8080",
 		Handler:           mux,
