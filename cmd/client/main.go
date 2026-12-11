@@ -1,6 +1,7 @@
 package main
 
 import (
+	"flag"
 	"log"
 
 	"github.com/Lanka-Vasanth/labyrinth/internal/client"
@@ -8,9 +9,27 @@ import (
 )
 
 func main() {
-	game, err := client.NewGame()
+	serverURL := flag.String("server", "", "WebSocket server URL")
+
+	flag.Parse()
+
+	var game *client.Game
+	var err error
+
+	if *serverURL == "" {
+		game, err = client.NewGame()
+	} else {
+		game, err = client.NewOnlineGame(*serverURL)
+	}
+
 	if err != nil {
 		log.Fatal(err)
+	}
+
+	if game.Network != nil {
+		defer game.Network.Close()
+
+		ebiten.SetRunnableOnUnfocused(true)
 	}
 
 	ebiten.SetWindowSize(1280, 800)

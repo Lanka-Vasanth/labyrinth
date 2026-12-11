@@ -1,9 +1,11 @@
 package client
 
 import (
+	"fmt"
 	"image/color"
 
 	"github.com/Lanka-Vasanth/labyrinth/internal/gameplay"
+	"github.com/Lanka-Vasanth/labyrinth/internal/protocol"
 	"github.com/Lanka-Vasanth/labyrinth/internal/world/generation"
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
@@ -21,6 +23,42 @@ type Game struct {
 	LightingEnabled  bool
 	LocalPlayerIndex int // REMOVE AFTER DONE
 	Viewport         *ebiten.Image
+
+	Network       *Network
+	LocalPlayerID int
+
+	lastInput gameplay.MoveInput
+	lastTick  uint64
+}
+
+func NewOnlineGame(url string) (*Game, error) {
+	network, welcome, err := Connect(url)
+	if err != nil {
+		return nil, err
+	}
+
+	w, err := welcome.World.BuildWorld()
+	if err != nil {
+		network.Close()
+		return nil, err
+	}
+
+	state := gameplay.NewState(w)
+	state.Config = welcome.World.Config
+
+	game := newGame(state)
+
+	game.Network = network
+	game.LocalPlayerID = *welcome.PlayerID
+
+	game.applySnapshot(*welcome.Snapshot)
+
+	if game.State.PlayerByID(game.LocalPlayerID) == nil {
+		network.Close()
+		return nil, fmt.Errorf("LOCAL PLAYER NOT FOUND")
+	}
+
+	return game, nil
 }
 
 func NewGame() (*Game, error) {
@@ -31,6 +69,13 @@ func NewGame() (*Game, error) {
 		return nil, err
 	}
 
+	game := newGame(gameplay.NewState(world))
+	game.Config = cfg
+
+	return game, nil
+}
+
+func newGame(state *gameplay.State) *Game {
 	camera := NewCamera(
 		ViewportWidth,
 		ViewportHeight,
@@ -38,9 +83,7 @@ func NewGame() (*Game, error) {
 	)
 
 	return &Game{
-		Config: cfg,
-		State:  gameplay.NewState(world),
-
+		State:  state,
 		Camera: camera,
 
 		Viewport: ebiten.NewImage(
@@ -50,10 +93,14 @@ func NewGame() (*Game, error) {
 
 		Lighting:        NewLighting(camera),
 		LightingEnabled: true,
-	}, nil
+	}
 }
 
 func (game *Game) Update() error {
+	if game.Network != nil {
+		return game.updateOnline()
+	}
+
 	if inpututil.IsKeyJustPressed(ebiten.KeyR) {
 		game.Config.Seed++
 
@@ -104,8 +151,8 @@ func (game *Game) Update() error {
 	return nil
 }
 
-func (game *Game) updatePlayer() {
-	input := gameplay.MoveInput{
+func readMoveInput() gameplay.MoveInput {
+	return gameplay.MoveInput{
 		Up: ebiten.IsKeyPressed(ebiten.KeyW) ||
 			ebiten.IsKeyPressed(ebiten.KeyArrowUp),
 
@@ -118,10 +165,81 @@ func (game *Game) updatePlayer() {
 		Right: ebiten.IsKeyPressed(ebiten.KeyD) ||
 			ebiten.IsKeyPressed(ebiten.KeyArrowRight),
 	}
+}
 
+func (game *Game) updatePlayer() {
 	player := game.State.Players[game.LocalPlayerIndex]
 
-	game.State.MovePlayer(player.ID, input, gameplay.TickDuration.Seconds())
+	game.State.MovePlayer(player.ID, readMoveInput(), gameplay.TickDuration.Seconds())
+}
+
+func (game *Game) updateOnline() error {
+	select {
+	case <-game.Network.Done():
+		return fmt.Errorf("disconnected from server")
+
+	default:
+	}
+
+	select {
+	case snapshot := <-game.Network.incoming:
+		game.applySnapshot(snapshot)
+
+	default:
+	}
+
+	if game.State.Phase == gameplay.PhaseFinished {
+		return nil
+	}
+
+	player := game.State.PlayerByID(game.LocalPlayerID)
+
+	if player == nil {
+		return fmt.Errorf("local player not found")
+	}
+
+	if player.Escaped {
+		return nil
+	}
+
+	input := readMoveInput()
+
+	if !ebiten.IsFocused() {
+		input = gameplay.MoveInput{}
+	}
+
+	if input != game.lastInput {
+		if !game.Network.Send(protocol.ClientMessage{
+			Type:  protocol.TypeInput,
+			Input: input,
+		}) {
+			return fmt.Errorf("could not send movement input")
+		}
+
+		game.lastInput = input
+	}
+
+	if !ebiten.IsFocused() {
+		return nil
+	}
+
+	if inpututil.IsKeyJustPressed(ebiten.KeyE) {
+		if !game.Network.Send(protocol.ClientMessage{
+			Type: protocol.TypeInteract,
+		}) {
+			return fmt.Errorf("could not send interaction")
+		}
+	}
+
+	if inpututil.IsKeyJustPressed(ebiten.KeyQ) {
+		if !game.Network.Send(protocol.ClientMessage{
+			Type: protocol.TypePlaceMarker,
+		}) {
+			return fmt.Errorf("could not send marker command")
+		}
+	}
+
+	return nil
 }
 
 func (game *Game) Draw(screen *ebiten.Image) {
@@ -161,4 +279,42 @@ func (game *Game) Draw(screen *ebiten.Image) {
 
 func (game *Game) Layout(outsideWidth int, outsideHeight int) (int, int) {
 	return ScreenWidth, ScreenHeight
+}
+
+func (game *Game) applySnapshot(snapshot protocol.Snapshot) {
+	if snapshot.Tick < game.lastTick {
+		return
+	}
+
+	game.lastTick = snapshot.Tick
+
+	state := game.State
+
+	state.Phase = snapshot.Phase
+	state.EscapeRemaining = snapshot.EscapeRemaining
+
+	state.World.Switches = snapshot.Switches
+	state.World.Exit = snapshot.Exit
+	state.Markers = snapshot.Markers
+
+	players := make([]*gameplay.Player, 0, len(snapshot.Players))
+
+	for i, player := range snapshot.Players {
+		players = append(
+			players,
+			&gameplay.Player{
+				ID:      player.ID,
+				X:       player.X,
+				Y:       player.Y,
+				Facing:  player.Facing,
+				Escaped: player.Escaped,
+			},
+		)
+
+		if player.ID == game.LocalPlayerID {
+			game.LocalPlayerIndex = i
+		}
+	}
+
+	state.Players = players
 }

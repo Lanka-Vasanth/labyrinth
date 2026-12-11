@@ -69,10 +69,7 @@ func (match *Match) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
 	err = wsjson.Write(
 		writeCtx,
 		conn,
-		protocol.ServerMessage{
-			Type:     protocol.TypeWelcome,
-			PlayerID: &playerID,
-		},
+		result.welcome,
 	)
 
 	stopWrite()

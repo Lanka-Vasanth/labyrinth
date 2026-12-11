@@ -1,6 +1,11 @@
 package protocol
 
-import "github.com/Lanka-Vasanth/labyrinth/internal/gameplay"
+import (
+	"time"
+
+	"github.com/Lanka-Vasanth/labyrinth/internal/gameplay"
+	"github.com/Lanka-Vasanth/labyrinth/internal/world"
+)
 
 type MessageType string
 
@@ -19,7 +24,21 @@ type ClientMessage struct {
 type ServerMessage struct {
 	Type     MessageType `json:"type"`
 	PlayerID *int        `json:"player_id,omitempty"`
+	World    *WorldData  `json:"world,omitempty"`
 	Snapshot *Snapshot   `json:"snapshot,omitempty"`
+}
+
+type WorldData struct {
+	Width  int `json:"width"`
+	Height int `json:"height"`
+
+	Tiles []world.Tile `json:"tiles"`
+	Rooms []world.Room `json:"rooms"`
+	Props []world.Prop `json:"props"`
+
+	Spawns []world.Position `json:"spawns"`
+
+	Config gameplay.Config `json:"config"`
 }
 
 type PlayerSnapshot struct {
@@ -33,4 +52,11 @@ type PlayerSnapshot struct {
 type Snapshot struct {
 	Tick    uint64           `json:"tick"`
 	Players []PlayerSnapshot `json:"players"`
+
+	Switches []world.Switch    `json:"switches"`
+	Exit     world.Exit        `json:"exit"`
+	Markers  []gameplay.Marker `json:"markers"`
+
+	Phase           gameplay.Phase `json:"phase"`
+	EscapeRemaining time.Duration  `json:"escape_remaining"`
 }

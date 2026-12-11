@@ -2,7 +2,7 @@ package server
 
 import (
 	"context"
-	"log"
+	"slices"
 	"time"
 
 	"github.com/Lanka-Vasanth/labyrinth/internal/gameplay"
@@ -17,6 +17,7 @@ type joinCommand struct {
 type joinResult struct {
 	playerID int
 	messages <-chan protocol.ServerMessage
+	welcome  protocol.ServerMessage
 	ok       bool
 }
 
@@ -114,6 +115,10 @@ func (match *Match) Run(ctx context.Context) {
 			match.handleCommand(command)
 
 		case <-ticker.C:
+			if match.state.Phase == gameplay.PhaseFinished {
+				continue
+			}
+
 			match.step()
 
 			if match.state.Phase == gameplay.PhaseFinished {
@@ -162,10 +167,21 @@ func (match *Match) handleJoin(command joinCommand) {
 
 		match.clients[player.ID] = messages
 
+		playerID := player.ID
+		worldData := protocol.NewWorldData(match.state)
+		snapshot := match.snapshot()
+
 		command.reply <- joinResult{
 			playerID: player.ID,
 			messages: messages,
 			ok:       true,
+
+			welcome: protocol.ServerMessage{
+				Type:     protocol.TypeWelcome,
+				PlayerID: &playerID,
+				World:    &worldData,
+				Snapshot: &snapshot,
+			},
 		}
 
 		return
@@ -207,30 +223,30 @@ func (match *Match) handleCommand(command any) {
 			)
 		case protocol.TypeInteract:
 			match.Interact(command.playerID)
-			log.Printf(
-				"Player %d interacted: %t",
-				command.playerID,
-				match.Interact(command.playerID),
-			)
 		case protocol.TypePlaceMarker:
 			match.PlaceMarker(command.playerID)
-			log.Printf(
-				"Player %d placed marker: %t",
-				command.playerID,
-				match.PlaceMarker(command.playerID),
-			)
 		}
 	}
 }
 
 func (match *Match) snapshot() protocol.Snapshot {
+	state := match.state
+
 	snapshot := protocol.Snapshot{
 		Tick: match.tick,
+
 		Players: make(
 			[]protocol.PlayerSnapshot,
 			0,
 			len(match.state.Players),
 		),
+
+		Switches: slices.Clone(state.World.Switches),
+		Exit:     state.World.Exit,
+		Markers:  slices.Clone(state.Markers),
+
+		Phase:           state.Phase,
+		EscapeRemaining: state.EscapeRemaining,
 	}
 
 	for _, player := range match.state.Players {
@@ -261,8 +277,15 @@ func (match *Match) broadcastSnapshot() {
 		select {
 		case messages <- message:
 		default:
-			// CLIENT NOT CONSUMIMG MESSAGES FAST ENOUGH
-			// SKIP SNAPSHOT
+			select {
+			case <-messages:
+			default:
+			}
+
+			select {
+			case messages <- message:
+			default:
+			}
 		}
 	}
 }
