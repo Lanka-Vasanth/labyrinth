@@ -42,3 +42,18 @@ func (direction Direction) Offset() Position {
 
 	return Position{}
 }
+
+func (direction Direction) Clockwise() Direction {
+	switch direction {
+	case North:
+		return East
+	case East:
+		return South
+	case South:
+		return West
+	case West:
+		return North
+	}
+
+	return direction
+}

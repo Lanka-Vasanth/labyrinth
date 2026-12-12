@@ -101,7 +101,7 @@ func (game *Game) Update() error {
 		return game.updateOnline()
 	}
 
-	if inpututil.IsKeyJustPressed(ebiten.KeyR) {
+	if inpututil.IsKeyJustPressed(ebiten.KeyF5) {
 		game.Config.Seed++
 
 		world, err := generation.Generate(game.Config)
@@ -142,6 +142,10 @@ func (game *Game) Update() error {
 
 	if inpututil.IsKeyJustPressed(ebiten.KeyE) {
 		game.State.Interact(player.ID)
+	}
+
+	if inpututil.IsKeyJustPressed(ebiten.KeyR) {
+		game.State.Rotate(player.ID)
 	}
 
 	if inpututil.IsKeyJustPressed(ebiten.KeyQ) {

@@ -15,6 +15,8 @@ type State struct {
 
 	EscapeRemaining time.Duration
 	Markers         []Marker
+
+	Beams []world.BeamSegment
 }
 
 func NewState(w *world.World) *State {
@@ -31,6 +33,8 @@ func NewState(w *world.World) *State {
 			NewPlayer(i, spawn),
 		)
 	}
+
+	state.refreshOptics()
 
 	return state
 }

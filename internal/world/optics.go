@@ -183,3 +183,7 @@ func (world *World) TraceActiveEmitters() TraceResult {
 
 	return result
 }
+
+func (emitter *Emitter) Rotate() {
+	emitter.Direction = emitter.Direction.Clockwise()
+}

@@ -33,6 +33,18 @@ func (state *State) CanPlaceMarker(pos world.Position) bool {
 		return false
 	}
 
+	if pos == state.World.Exit.Position {
+		return false
+	}
+
+	if _, ok := state.World.EmitterAt(pos); ok {
+		return false
+	}
+
+	if _, ok := state.World.MirrorAt(pos); ok {
+		return false
+	}
+
 	for _, marker := range state.Markers {
 		if marker.Position == pos {
 			return false

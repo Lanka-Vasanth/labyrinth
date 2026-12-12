@@ -81,6 +81,17 @@ func (state *State) Interact(playerID int) bool {
 		return false
 	}
 
+	emitter, mirror := state.opticalTarget(player)
+	if emitter != nil {
+		state.toggleEmitter(emitter)
+
+		return true
+	}
+
+	if mirror != nil {
+		return false
+	}
+
 	switch state.Phase {
 	case PhaseExploration:
 		if state.activateSwitch(player) {
