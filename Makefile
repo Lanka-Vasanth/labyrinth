@@ -16,7 +16,7 @@ run-server:
 
 build-server:
 	mkdir -p $(BUILD_DIR)
-	go build -o (BUILD_DIR)/$(APP)-server ./cmd/server
+	go build -o $(BUILD_DIR)/$(APP)-server ./cmd/server
 
 run-online:
 	go run ./cmd/client -server ws://localhost:8080/ws

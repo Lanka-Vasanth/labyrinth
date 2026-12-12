@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/Lanka-Vasanth/labyrinth/internal/server"
-	"github.com/Lanka-Vasanth/labyrinth/internal/world/generation"
 )
 
 func main() {
@@ -20,23 +19,10 @@ func main() {
 
 	defer stop()
 
-	cfg := generation.DefaultConfig()
-	cfg.PlayerCount = 2
-
-	match, err := server.NewMatch(cfg)
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	matchDone := make(chan struct{})
-
-	go func() {
-		defer close(matchDone)
-		match.Run(ctx)
-	}()
+	manager := server.NewRoomManager(ctx)
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /ws", match.HandleWebSocket)
+	mux.HandleFunc("GET /ws", manager.HandleWebSocket)
 
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
@@ -69,12 +55,6 @@ func main() {
 		serverErrors <- httpServer.ListenAndServe()
 	}()
 
-	log.Printf(
-		"Match initialized: seed = %d, players = %d",
-		cfg.Seed,
-		cfg.PlayerCount,
-	)
-
 	select {
 	case <-ctx.Done():
 		log.Println("Shutdown requested")
@@ -96,8 +76,6 @@ func main() {
 	if err := httpServer.Shutdown(shutdownCtx); err != nil {
 		log.Printf("HTTP shutdown error: %v", err)
 	}
-
-	<-matchDone
 
 	log.Println("Labyrinth server stopped")
 }

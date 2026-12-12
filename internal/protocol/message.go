@@ -15,17 +15,28 @@ const (
 	TypeInteract    MessageType = "interact"
 	TypePlaceMarker MessageType = "place_marker"
 	TypeSnapshot    MessageType = "snapshot"
+	TypeCreateRoom  MessageType = "create_room"
+	TypeJoinRoom    MessageType = "join_room"
+	TypeRoomJoined  MessageType = "room_joined"
+	TypeLobbyState  MessageType = "lobby_state"
+	TypeStartMatch  MessageType = "start_match"
+	TypeError       MessageType = "error"
 )
 
 type ClientMessage struct {
-	Type  MessageType        `json:"type"`
-	Input gameplay.MoveInput `json:"input"`
+	Type       MessageType        `json:"type"`
+	Input      gameplay.MoveInput `json:"input"`
+	Username   string             `json:"username,omitempty"`
+	RoomCode   string             `json:"room_code,omitempty"`
+	MaxPlayers int                `json:"max_players,omitempty"`
 }
 type ServerMessage struct {
 	Type     MessageType `json:"type"`
 	PlayerID *int        `json:"player_id,omitempty"`
 	World    *WorldData  `json:"world,omitempty"`
 	Snapshot *Snapshot   `json:"snapshot,omitempty"`
+	Lobby    *LobbyState `json:"lobby,omitempty"`
+	Error    string      `json:"error,omitempty"`
 }
 
 type WorldData struct {
