@@ -53,33 +53,11 @@ func (input MoveInput) Direction(facing Direction) (Direction, bool) {
 }
 
 func oppositeDirection(direction Direction) Direction {
-	switch direction {
-	case North:
-		return South
-	case South:
-		return North
-	case East:
-		return West
-	case West:
-		return East
-	}
-
-	return direction
+	return direction.Opposite()
 }
 
 func directionOffset(direction Direction) world.Position {
-	switch direction {
-	case North:
-		return world.Position{Y: -1}
-	case South:
-		return world.Position{Y: 1}
-	case East:
-		return world.Position{X: 1}
-	case West:
-		return world.Position{X: -1}
-	}
-
-	return world.Position{}
+	return direction.Offset()
 }
 
 func movePlayer(w *world.World, player *Player, input MoveInput, dt float64) {

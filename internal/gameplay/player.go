@@ -2,13 +2,13 @@ package gameplay
 
 import "github.com/Lanka-Vasanth/labyrinth/internal/world"
 
-type Direction uint8
+type Direction = world.Direction
 
 const (
-	North Direction = iota
-	South
-	East
-	West
+	North = world.North
+	South = world.South
+	East  = world.East
+	West  = world.West
 )
 
 const (

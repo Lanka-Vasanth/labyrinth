@@ -20,6 +20,9 @@ type World struct {
 	Switches []Switch
 	Exit     Exit
 
+	Emitters []Emitter
+	Mirrors  []Mirror
+
 	occupancy []Occupancy
 }
 
