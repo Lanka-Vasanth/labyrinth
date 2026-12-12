@@ -78,8 +78,8 @@ func (match *Match) snapshot() protocol.Snapshot {
 		Exit:     state.World.Exit,
 		Markers:  slices.Clone(state.Markers),
 
-		Phase:           state.Phase,
-		EscapeRemaining: state.EscapeRemaining,
+		Phase:         state.Phase,
+		TimeRemaining: state.TimeRemaining,
 	}
 
 	for _, player := range match.state.Players {

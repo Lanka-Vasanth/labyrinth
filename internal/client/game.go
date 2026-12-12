@@ -295,7 +295,7 @@ func (game *Game) applySnapshot(snapshot protocol.Snapshot) {
 	state := game.State
 
 	state.Phase = snapshot.Phase
-	state.EscapeRemaining = snapshot.EscapeRemaining
+	state.TimeRemaining = snapshot.TimeRemaining
 
 	state.World.Switches = snapshot.Switches
 	state.World.Exit = snapshot.Exit

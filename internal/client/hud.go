@@ -49,9 +49,15 @@ func drawPhaseHeader(
 		HeaderHeight,
 	)
 
+	exitStatus := "LOCKED"
+
+	if state.World.Exit.Unlocked {
+		exitStatus = "UNLOCKED"
+	}
+
 	drawLabel(
 		screen,
-		fmt.Sprintf("%s PHASE", state.Phase),
+		fmt.Sprintf("EXIT: %s", exitStatus),
 		UIPadding+12,
 		UIPadding+8,
 	)
@@ -59,60 +65,28 @@ func drawPhaseHeader(
 	drawLabel(
 		screen,
 		fmt.Sprintf(
-			"Switches activated: %d / %d",
-			state.ActivatedSwitchCount(),
-			len(state.World.Switches),
+			"Players escaped: %d / %d",
+			state.EscapedPlayerCount(),
+			len(state.Players),
 		),
 		UIPadding+12,
 		UIPadding+30,
 	)
 
-	const slotSize = 18
-	const gap = 8
+	seconds := int(math.Ceil(
+		state.TimeRemaining.Seconds(),
+	))
 
-	total := len(state.World.Switches)
-
-	startX := ViewportX + ViewportWidth -
-		20 - total*(slotSize+gap)
-
-	for i, sw := range state.World.Switches {
-		clr := uiMuted
-
-		if sw.Activated {
-			clr = uiActive
-		}
-
-		x := float32(
-			startX + i*(slotSize+gap),
-		)
-
-		vector.FillRect(
-			screen,
-			x,
-			float32(UIPadding+12),
-			slotSize,
-			slotSize,
-			clr,
-			false,
-		)
-	}
-
-	if state.Phase == gameplay.PhaseEscape {
-		seconds := int(math.Ceil(
-			state.EscapeRemaining.Seconds(),
-		))
-
-		drawLabel(
-			screen,
-			fmt.Sprintf(
-				"Time remaining: %02d:%02d",
-				seconds/60,
-				seconds%60,
-			),
-			ViewportX+ViewportWidth-180,
-			UIPadding+38,
-		)
-	}
+	drawLabel(
+		screen,
+		fmt.Sprintf(
+			"Time remaining: %02d:%02d",
+			seconds/60,
+			seconds%60,
+		),
+		ViewportX+ViewportWidth-180,
+		UIPadding+8,
+	)
 }
 
 func drawSidebar(
@@ -418,7 +392,7 @@ func drawGameResults(
 
 	drawLabel(
 		screen,
-		"Press R to restart",
+		"Press F5 to restart",
 		x+20,
 		y+90,
 	)

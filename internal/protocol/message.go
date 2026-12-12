@@ -68,6 +68,6 @@ type Snapshot struct {
 	Exit     world.Exit        `json:"exit"`
 	Markers  []gameplay.Marker `json:"markers"`
 
-	Phase           gameplay.Phase `json:"phase"`
-	EscapeRemaining time.Duration  `json:"escape_remaining"`
+	Phase         gameplay.Phase `json:"phase"`
+	TimeRemaining time.Duration  `json:"time_remaining"`
 }

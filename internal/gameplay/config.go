@@ -8,14 +8,14 @@ const (
 )
 
 type Config struct {
-	EscapeDuration   time.Duration
+	GameDuration     time.Duration
 	InteractionRange float64
 	MarkerLimit      int
 }
 
 func DefaultConfig() Config {
 	return Config{
-		EscapeDuration:   90 * time.Second,
+		GameDuration:     10 * time.Minute,
 		InteractionRange: 1.0,
 		MarkerLimit:      8,
 	}

@@ -13,18 +13,21 @@ type State struct {
 	Config Config
 	Phase  Phase
 
-	EscapeRemaining time.Duration
-	Markers         []Marker
+	TimeRemaining time.Duration
+	Markers       []Marker
 
 	Beams []world.BeamSegment
 }
 
 func NewState(w *world.World) *State {
+	config := DefaultConfig()
+
 	state := &State{
-		World:   w,
-		Players: make([]*Player, 0, len(w.Spawns)),
-		Config:  DefaultConfig(),
-		Phase:   PhaseExploration,
+		World:         w,
+		Players:       make([]*Player, 0, len(w.Spawns)),
+		Config:        config,
+		Phase:         PhasePlaying,
+		TimeRemaining: config.GameDuration,
 	}
 
 	for i, spawn := range w.Spawns {
@@ -37,24 +40,6 @@ func NewState(w *world.World) *State {
 	state.refreshOptics()
 
 	return state
-}
-
-func (state *State) ActivatedSwitchCount() int {
-	count := 0
-
-	for _, sw := range state.World.Switches {
-		if sw.Activated {
-			count++
-		}
-	}
-
-	return count
-}
-
-func (state *State) AllSwitchesActivated() bool {
-	total := len(state.World.Switches)
-
-	return total > 0 && state.ActivatedSwitchCount() == total
 }
 
 func (state *State) EscapedPlayerCount() int {
@@ -75,18 +60,6 @@ func (state *State) AllPlayersEscaped() bool {
 	return total > 0 && state.EscapedPlayerCount() == total
 }
 
-func (state *State) beginEscape() {
-	if state.Phase != PhaseExploration {
-		return
-	}
-
-	state.World.Exit.Unlocked = true
-
-	state.Phase = PhaseEscape
-
-	state.EscapeRemaining = state.Config.EscapeDuration
-}
-
 func (state *State) PlayerByID(id int) *Player {
 	for _, player := range state.Players {
 		if player.ID == id {
@@ -102,7 +75,7 @@ func (state *State) finish() {
 }
 
 func (state *State) Update(dt time.Duration) {
-	if state.Phase != PhaseEscape || dt <= 0 {
+	if state.Phase != PhasePlaying || dt <= 0 {
 		return
 	}
 
@@ -111,10 +84,10 @@ func (state *State) Update(dt time.Duration) {
 		return
 	}
 
-	state.EscapeRemaining -= dt
+	state.TimeRemaining -= dt
 
-	if state.EscapeRemaining <= 0 {
-		state.EscapeRemaining = 0
+	if state.TimeRemaining <= 0 {
+		state.TimeRemaining = 0
 		state.finish()
 	}
 }

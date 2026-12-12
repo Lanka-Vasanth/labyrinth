@@ -88,6 +88,6 @@ func (state *State) refreshOptics() {
 	state.Beams = trace.Segments
 
 	if trace.HitExit {
-		state.beginEscape()
+		state.World.Exit.Unlocked = true
 	}
 }

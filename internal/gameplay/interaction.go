@@ -16,40 +16,6 @@ func distanceToTile(player *Player, pos world.Position) float64 {
 	)
 }
 
-func (state *State) activateSwitch(player *Player) bool {
-	nearestIndex := -1
-	nearestDistance := math.Inf(1)
-
-	for i, sw := range state.World.Switches {
-		if sw.Activated {
-			continue
-		}
-
-		distance := distanceToTile(player, sw.Position)
-
-		if distance > state.Config.InteractionRange {
-			continue
-		}
-
-		if distance < nearestDistance {
-			nearestIndex = i
-			nearestDistance = distance
-		}
-	}
-
-	if nearestIndex == -1 {
-		return false
-	}
-
-	state.World.Switches[nearestIndex].Activated = true
-
-	if state.AllSwitchesActivated() {
-		state.beginEscape()
-	}
-
-	return true
-}
-
 func (state *State) escapePlayer(player *Player) bool {
 	if !state.World.Exit.Unlocked {
 		return false
@@ -84,7 +50,6 @@ func (state *State) Interact(playerID int) bool {
 	emitter, mirror := state.opticalTarget(player)
 	if emitter != nil {
 		state.toggleEmitter(emitter)
-
 		return true
 	}
 
@@ -92,16 +57,8 @@ func (state *State) Interact(playerID int) bool {
 		return false
 	}
 
-	switch state.Phase {
-	case PhaseExploration:
-		if state.activateSwitch(player) {
-			return true
-		}
-
-	case PhaseEscape:
-		if state.escapePlayer(player) {
-			return true
-		}
+	if state.escapePlayer(player) {
+		return true
 	}
 
 	return state.retrieveMarker(player)
