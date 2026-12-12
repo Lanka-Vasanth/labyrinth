@@ -1,6 +1,7 @@
 package client
 
 import (
+	"image/color"
 	"math"
 
 	"github.com/Lanka-Vasanth/labyrinth/internal/gameplay"
@@ -8,40 +9,112 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/vector"
 )
 
-func DrawPositionIndicator(screen *ebiten.Image, state *gameplay.State, player *gameplay.Player,
-	x float32, y float32, width float32, height float32,
+func DrawPositionIndicator(
+	screen *ebiten.Image,
+	state *gameplay.State,
+	player *gameplay.Player,
+	x, y, width, height float32,
 ) {
 	vector.FillRect(
 		screen,
-		x,
-		y,
-		width,
-		height,
+		x, y,
+		width, height,
 		uiInset,
 		false,
 	)
 
 	drawBorder(screen, x, y, width, height)
-	normalizedX := player.X / float64(state.World.Width)
 
-	normalizedY := player.Y / float64(state.World.Height)
+	const padding float32 = 8
 
-	normalizedX = math.Max(0, math.Min(1, normalizedX))
-	normalizedY = math.Max(0, math.Min(1, normalizedY))
+	worldWidth := float32(state.World.Width)
+	worldHeight := float32(state.World.Height)
 
-	const radius float32 = 4
-	const padding float32 = 6
+	if worldWidth <= 0 || worldHeight <= 0 {
+		return
+	}
 
-	dotX := x + padding + float32(normalizedX)*(width-padding*2)
-	dotY := y + padding + float32(normalizedY)*(height-padding*2)
+	scale := min(
+		(width-padding*2)/worldWidth,
+		(height-padding*2)/worldHeight,
+	)
+
+	originX := x + (width-worldWidth*scale)/2
+	originY := y + (height-worldHeight*scale)/2
+
+	toCompass := func(
+		wx, wy float64,
+	) (float32, float32) {
+		wx = math.Max(
+			0,
+			math.Min(float64(worldWidth), wx),
+		)
+
+		wy = math.Max(
+			0,
+			math.Min(float64(worldHeight), wy),
+		)
+
+		return originX + float32(wx)*scale,
+			originY + float32(wy)*scale
+	}
+
+	for _, segment := range state.Beams {
+		x1, y1 := toCompass(
+			float64(segment.From.X)+0.5,
+			float64(segment.From.Y)+0.5,
+		)
+
+		x2, y2 := toCompass(
+			float64(segment.To.X)+0.5,
+			float64(segment.To.Y)+0.5,
+		)
+
+		vector.StrokeLine(
+			screen,
+			x1, y1,
+			x2, y2,
+			1.5,
+			beamColor,
+			true,
+		)
+	}
+
+	exitX, exitY := toCompass(
+		float64(state.World.Exit.Position.X)+0.5,
+		float64(state.World.Exit.Position.Y)+0.5,
+	)
+
+	exitColor := color.RGBA{160, 164, 170, 255}
+
+	if state.World.Exit.Unlocked {
+		exitColor = color.RGBA{100, 240, 170, 255}
+	}
+
+	const exitSize float32 = 7
+
+	vector.FillRect(
+		screen,
+		exitX-exitSize/2,
+		exitY-exitSize/2,
+		exitSize,
+		exitSize,
+		exitColor,
+		false,
+	)
+
+	playerX, playerY := toCompass(
+		player.X,
+		player.Y,
+	)
 
 	clr := spawnColors[player.ID%len(spawnColors)]
 
 	vector.FillCircle(
 		screen,
-		dotX,
-		dotY,
-		radius,
+		playerX,
+		playerY,
+		4,
 		clr,
 		true,
 	)

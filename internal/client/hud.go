@@ -109,7 +109,7 @@ func drawSidebar(
 
 	width := SidebarWidth - padding*2
 
-	drawLabel(screen, "POSITION", x, y)
+	drawLabel(screen, "OPTICAL COMPASS", x, y)
 
 	y += 24
 
@@ -396,4 +396,48 @@ func drawGameResults(
 		x+20,
 		y+90,
 	)
+}
+
+func drawOpticalControls(
+	screen *ebiten.Image,
+	state *gameplay.State,
+	player *gameplay.Player,
+) {
+	if player.Escaped ||
+		state.Phase == gameplay.PhaseFinished {
+		return
+	}
+
+	emitter, mirror := state.OpticalTarget(player)
+
+	var firstLine string
+	var secondLine string
+
+	switch {
+	case emitter != nil:
+		firstLine = "E - Activate emitter"
+
+		if emitter.Active {
+			firstLine = "E - Deactivate emitter"
+		}
+
+		secondLine = "R - Rotate emitter"
+
+	case mirror != nil:
+		firstLine = "R - Rotate mirror"
+
+	default:
+		return
+	}
+
+	x := ViewportX + 12
+	y := ViewportY + ViewportHeight - 48
+
+	drawPanel(screen, float32(x), float32(y), 200, 40)
+
+	drawLabel(screen, firstLine, x+8, y+6)
+
+	if secondLine != "" {
+		drawLabel(screen, secondLine, x+8, y+22)
+	}
 }

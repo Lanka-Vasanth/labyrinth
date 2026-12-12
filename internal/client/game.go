@@ -261,6 +261,14 @@ func (game *Game) Draw(screen *ebiten.Image) {
 
 	DrawWorld(game.Viewport, game.State.World, game.Camera)
 
+	DrawBeams(game.Viewport, game.State, game.Camera)
+
+	DrawEmitters(game.Viewport, game.State.World, game.Camera)
+	DrawMirrors(game.Viewport, game.State.World, game.Camera)
+	DrawExit(game.Viewport, game.State.World, game.Camera)
+
+	DrawOpticalTarget(game.Viewport, game.State, player, game.Camera)
+
 	DrawMarkers(game.Viewport, game.State, game.Camera)
 
 	DrawPlayers(game.Viewport, game.State, game.Camera)
@@ -279,6 +287,7 @@ func (game *Game) Draw(screen *ebiten.Image) {
 	screen.DrawImage(game.Viewport, options)
 
 	DrawHUD(screen, game.State, player.ID)
+	drawOpticalControls(screen, game.State, player)
 }
 
 func (game *Game) Layout(outsideWidth int, outsideHeight int) (int, int) {

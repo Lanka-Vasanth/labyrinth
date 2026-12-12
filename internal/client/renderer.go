@@ -64,8 +64,6 @@ func DrawWorld(screen *ebiten.Image, w *world.World, camera *Camera) {
 	}
 
 	DrawProps(screen, w, camera)
-	DrawSwitches(screen, w, camera)
-	DrawExit(screen, w, camera)
 }
 
 func DrawPlayers(screen *ebiten.Image, state *gameplay.State, camera *Camera) {
@@ -186,35 +184,64 @@ func DrawSwitches(screen *ebiten.Image, w *world.World, camera *Camera) {
 	}
 }
 
-func DrawExit(screen *ebiten.Image, w *world.World, camera *Camera) {
-	if !w.Exit.Unlocked {
-		return
-	}
+func DrawExit(
+	screen *ebiten.Image,
+	w *world.World,
+	camera *Camera,
+) {
+	x, y := tileCenter(camera, w.Exit.Position)
 
-	x, y := camera.WorldToScreen(
-		float64(w.Exit.Position.X),
-		float64(w.Exit.Position.Y),
-	)
+	scale := float32(camera.Scale())
 
-	size := float32(camera.Scale())
+	size := scale * 0.70
 
-	clr := color.RGBA{190, 190, 210, 255}
+	clr := color.RGBA{125, 130, 140, 255}
 
 	if w.Exit.Unlocked {
 		clr = color.RGBA{100, 240, 170, 255}
 	}
 
-	padding := size * 0.125
-
 	vector.FillRect(
 		screen,
-		x+padding,
-		y+padding,
-		size-2*padding,
-		size-2*padding,
+		x-size/2,
+		y-size/2,
+		size,
+		size,
+		color.RGBA{35, 40, 45, 255},
+		false,
+	)
+
+	vector.StrokeRect(
+		screen,
+		x-size/2,
+		y-size/2,
+		size,
+		size,
+		scale*0.045,
 		clr,
 		false,
 	)
+
+	if !w.Exit.Unlocked {
+		vector.StrokeLine(
+			screen,
+			x, y-size/2,
+			x, y+size/2,
+			scale*0.045,
+			clr,
+			false,
+		)
+	} else {
+		vector.FillRect(
+			screen,
+			x-size*0.20,
+			y-size*0.30,
+			size*0.40,
+			size*0.60,
+			clr,
+			false,
+		)
+	}
 }
 
 func DrawMarkers(screen *ebiten.Image, state *gameplay.State, camera *Camera) {

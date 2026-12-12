@@ -6,7 +6,7 @@ import (
 	"github.com/Lanka-Vasanth/labyrinth/internal/world"
 )
 
-func (state *State) opticalTarget(player *Player) (*world.Emitter, *world.Mirror) {
+func (state *State) OpticalTarget(player *Player) (*world.Emitter, *world.Mirror) {
 	var emitter *world.Emitter
 	var mirror *world.Mirror
 
@@ -64,7 +64,7 @@ func (state *State) Rotate(playerID int) bool {
 		return false
 	}
 
-	emitter, mirror := state.opticalTarget(player)
+	emitter, mirror := state.OpticalTarget(player)
 
 	switch {
 	case emitter != nil:

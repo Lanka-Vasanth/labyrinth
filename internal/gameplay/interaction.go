@@ -47,7 +47,7 @@ func (state *State) Interact(playerID int) bool {
 		return false
 	}
 
-	emitter, mirror := state.opticalTarget(player)
+	emitter, mirror := state.OpticalTarget(player)
 	if emitter != nil {
 		state.toggleEmitter(emitter)
 		return true
