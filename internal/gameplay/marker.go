@@ -51,12 +51,6 @@ func (state *State) CanPlaceMarker(pos world.Position) bool {
 		}
 	}
 
-	for _, sw := range state.World.Switches {
-		if sw.Position == pos {
-			return false
-		}
-	}
-
 	return true
 }
 

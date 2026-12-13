@@ -16,9 +16,8 @@ type World struct {
 	Rooms []Room
 	Props []Prop
 
-	Spawns   []Position
-	Switches []Switch
-	Exit     Exit
+	Spawns []Position
+	Exit   Exit
 
 	Emitters []Emitter
 	Mirrors  []Mirror

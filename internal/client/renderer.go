@@ -149,41 +149,6 @@ func DrawProps(screen *ebiten.Image, w *world.World, camera *Camera) {
 	}
 }
 
-func DrawSwitches(screen *ebiten.Image, w *world.World, camera *Camera) {
-	for _, sw := range w.Switches {
-		x, y := camera.WorldToScreen(
-			float64(sw.Position.X)+0.5,
-			float64(sw.Position.Y)+0.5,
-		)
-
-		size := float32(camera.Scale()) * 0.35
-
-		clr := color.RGBA{240, 165, 65, 255}
-
-		if sw.Activated {
-			clr = color.RGBA{100, 220, 130, 255}
-		}
-
-		var path vector.Path
-
-		path.MoveTo(x, y-size)
-		path.LineTo(x+size, y)
-		path.LineTo(x, y+size)
-		path.LineTo(x-size, y)
-		path.Close()
-
-		vector.FillRect(
-			screen,
-			x-size,
-			y-size,
-			size*2,
-			size*2,
-			clr,
-			false,
-		)
-	}
-}
-
 func DrawExit(
 	screen *ebiten.Image,
 	w *world.World,

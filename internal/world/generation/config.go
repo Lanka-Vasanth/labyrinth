@@ -44,14 +44,14 @@ type Config struct {
 
 func DefaultConfig() Config {
 	return Config{
-		Width:       41,
-		Height:      41,
-		Seed:        42,
+		Width:       61,
+		Height:      61,
+		Seed:        96,
 		PlayerCount: 3,
 
 		Rooms: RoomConfig{
-			Count:    10,
-			Attempts: 500,
+			Count:    22,
+			Attempts: 1200,
 
 			MinWidth:  4,
 			MaxWidth:  7,
@@ -66,9 +66,9 @@ func DefaultConfig() Config {
 			Chance: 0.30,
 		},
 		Props: PropConfig{
-			SolidCount:      20,
-			DecorativeCount: 30,
-			Attempts:        500,
+			SolidCount:      44,
+			DecorativeCount: 66,
+			Attempts:        1200,
 		},
 	}
 }

@@ -14,6 +14,7 @@ const (
 	TypeInput       MessageType = "input"
 	TypeInteract    MessageType = "interact"
 	TypePlaceMarker MessageType = "place_marker"
+	TypeRotate      MessageType = "rotate"
 	TypeSnapshot    MessageType = "snapshot"
 	TypeCreateRoom  MessageType = "create_room"
 	TypeJoinRoom    MessageType = "join_room"
@@ -49,6 +50,10 @@ type WorldData struct {
 
 	Spawns []world.Position `json:"spawns"`
 
+	Emitters []world.Emitter `json:"emitters"`
+	Mirrors  []world.Mirror  `json:"mirrors"`
+	Exit     world.Exit      `json:"exit"`
+
 	Config gameplay.Config `json:"config"`
 }
 
@@ -64,7 +69,8 @@ type Snapshot struct {
 	Tick    uint64           `json:"tick"`
 	Players []PlayerSnapshot `json:"players"`
 
-	Switches []world.Switch    `json:"switches"`
+	Emitters []world.Emitter   `json:"emitters"`
+	Mirrors  []world.Mirror    `json:"mirrors"`
 	Exit     world.Exit        `json:"exit"`
 	Markers  []gameplay.Marker `json:"markers"`
 

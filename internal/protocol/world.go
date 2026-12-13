@@ -21,6 +21,10 @@ func NewWorldData(state *gameplay.State) WorldData {
 
 		Spawns: slices.Clone(world.Spawns),
 
+		Emitters: slices.Clone(world.Emitters),
+		Mirrors:  slices.Clone(world.Mirrors),
+		Exit:     world.Exit,
+
 		Config: state.Config,
 	}
 }
@@ -41,15 +45,52 @@ func (data WorldData) BuildWorld() (*world.World, error) {
 	w.Rooms = slices.Clone(data.Rooms)
 	w.Spawns = slices.Clone(data.Spawns)
 
+	if !w.CanPlaceObject(data.Exit.Position) {
+		return nil, fmt.Errorf(
+			"invalid exit position: %v",
+			data.Exit.Position,
+		)
+	}
+
+	w.Exit = data.Exit
+
+	for _, emitter := range data.Emitters {
+		if !w.CanPlaceObject(emitter.Position) {
+			return nil, fmt.Errorf(
+				"invalid emitter position: %v",
+				emitter.Position,
+			)
+		}
+
+		w.Emitters = append(w.Emitters, emitter)
+	}
+
+	for _, mirror := range data.Mirrors {
+		if !w.CanPlaceObject(mirror.Position) {
+			return nil, fmt.Errorf(
+				"invalid mirror position: %v",
+				mirror.Position,
+			)
+		}
+
+		w.Mirrors = append(w.Mirrors, mirror)
+	}
+
 	validKinds := world.PropKinds()
 
 	for _, prop := range data.Props {
 		if !slices.Contains(validKinds, prop.Kind) {
-			return nil, fmt.Errorf("INVALID PROP KIND: %d", prop.Kind)
+			return nil, fmt.Errorf(
+				"invalid prop kind: %d",
+				prop.Kind,
+			)
 		}
 
 		if !w.PlaceProp(prop) {
-			return nil, fmt.Errorf("COULD NOT RECONSTRUCT PROP AT %v", prop.Position)
+			return nil, fmt.Errorf(
+				"could not reconstruct prop at %v",
+				prop.Position,
+			)
 		}
 	}
 

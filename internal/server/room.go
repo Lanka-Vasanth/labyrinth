@@ -371,9 +371,10 @@ func (room *Room) handleCommand(command any) {
 
 		case protocol.TypeInteract:
 			room.match.Interact(command.playerID)
-
 		case protocol.TypePlaceMarker:
 			room.match.PlaceMarker(command.playerID)
+		case protocol.TypeRotate:
+			room.match.Rotate(command.playerID)
 		}
 	}
 }

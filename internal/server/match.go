@@ -42,6 +42,10 @@ func (match *Match) PlaceMarker(playerID int) bool {
 	return match.state.PlaceMarker(playerID)
 }
 
+func (match *Match) Rotate(playerID int) bool {
+	return match.state.Rotate(playerID)
+}
+
 func (match *Match) step() {
 	if match.state.Phase == gameplay.PhaseFinished {
 		return
@@ -74,7 +78,8 @@ func (match *Match) snapshot() protocol.Snapshot {
 			len(match.state.Players),
 		),
 
-		Switches: slices.Clone(state.World.Switches),
+		Emitters: slices.Clone(state.World.Emitters),
+		Mirrors:  slices.Clone(state.World.Mirrors),
 		Exit:     state.World.Exit,
 		Markers:  slices.Clone(state.Markers),
 

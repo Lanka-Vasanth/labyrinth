@@ -104,7 +104,11 @@ func (room *Room) readLoop(ctx context.Context, conn *websocket.Conn, playerID i
 		}
 
 		switch message.Type {
-		case protocol.TypeStartMatch, protocol.TypeInput, protocol.TypeInteract, protocol.TypePlaceMarker:
+		case protocol.TypeStartMatch,
+			protocol.TypeInput,
+			protocol.TypeInteract,
+			protocol.TypePlaceMarker,
+			protocol.TypeRotate:
 			if !room.submit(ctx, inputCommand{
 				playerID: playerID,
 				message:  message,

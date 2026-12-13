@@ -243,6 +243,14 @@ func (game *Game) updateOnline() error {
 		}
 	}
 
+	if inpututil.IsKeyJustPressed(ebiten.KeyR) {
+		if !game.Network.Send(protocol.ClientMessage{
+			Type: protocol.TypeRotate,
+		}) {
+			return fmt.Errorf("could not send rotation command")
+		}
+	}
+
 	return nil
 }
 
@@ -306,9 +314,11 @@ func (game *Game) applySnapshot(snapshot protocol.Snapshot) {
 	state.Phase = snapshot.Phase
 	state.TimeRemaining = snapshot.TimeRemaining
 
-	state.World.Switches = snapshot.Switches
+	state.World.Emitters = snapshot.Emitters
+	state.World.Mirrors = snapshot.Mirrors
 	state.World.Exit = snapshot.Exit
 	state.Markers = snapshot.Markers
+	state.Beams = state.World.TraceActiveEmitters().Segments
 
 	players := make([]*gameplay.Player, 0, len(snapshot.Players))
 
