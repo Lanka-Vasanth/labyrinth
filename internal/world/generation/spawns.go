@@ -14,7 +14,7 @@ func spawnCandidates(w *world.World) []world.Position {
 	regionHeight := w.Height / 4
 
 	for _, pos := range w.WalkablePositions() {
-		if w.IsOccupied(pos) {
+		if !w.CanPlaceObject(pos) {
 			continue
 		}
 
@@ -44,44 +44,31 @@ func placeSpawns(w *world.World, count int, rng *rand.Rand) error {
 		return fmt.Errorf("not enough spawn candidates")
 	}
 
-	spawns := make([]world.Position, 0, count)
-
 	rng.Shuffle(len(candidates), func(i int, j int) {
 		candidates[i], candidates[j] = candidates[j], candidates[i]
 	})
 
+	spawns := make([]world.Position, 0, count)
 	minDistances := make(map[world.Position]int)
 
 	for len(spawns) < count {
-		best := candidates[0]
+		bestIndex := 0
 
 		if len(spawns) > 0 {
-			for _, pos := range candidates {
-				if minDistances[pos] > minDistances[best] {
-					best = pos
+			for i, pos := range candidates {
+				if minDistances[pos] > minDistances[candidates[bestIndex]] {
+					bestIndex = i
 				}
 			}
 		}
 
+		best := candidates[bestIndex]
 		spawns = append(spawns, best)
 
-		if len(spawns) == count {
-			break
-		}
+		candidates = append(candidates[:bestIndex], candidates[bestIndex+1:]...)
 
-		distances := w.DistancesFrom(best)
-
-		for _, pos := range candidates {
-			distance, reachable := distances[pos]
-			if !reachable {
-				return fmt.Errorf("Unreachable spawn candidate")
-			}
-
-			previous, exists := minDistances[pos]
-
-			if !exists || distance < previous {
-				minDistances[pos] = distance
-			}
+		if len(spawns) < count {
+			w.UpdateMinDistances(best, minDistances)
 		}
 	}
 

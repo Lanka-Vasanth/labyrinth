@@ -58,7 +58,7 @@ func (world *World) IsWalkable(pos Position) bool {
 		world.occupancy[world.Index(pos)] != Solid
 }
 
-func (world *World) IsOccupied(pos Position) bool {
+func (world *World) HasProp(pos Position) bool {
 	return world.InBounds(pos) &&
 		world.occupancy[world.Index(pos)] != Unoccupied
 }

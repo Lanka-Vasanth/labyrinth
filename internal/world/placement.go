@@ -7,11 +7,7 @@ func (world *World) CanPlaceProp(prop Prop) bool {
 		for x := footprint.X; x < footprint.X+footprint.Width; x++ {
 			pos := Position{X: x, Y: y}
 
-			if !world.IsWalkable(pos) {
-				return false
-			}
-
-			if world.IsOccupied(pos) {
+			if !world.CanPlaceObject(pos) {
 				return false
 			}
 		}
@@ -59,4 +55,30 @@ func (world *World) RemoveLastProp() {
 
 	world.setPropOccupancy(prop, Unoccupied)
 	world.Props = world.Props[:last]
+}
+
+func (world *World) CanPlaceObject(pos Position) bool {
+	if !world.IsWalkable(pos) || world.HasProp(pos) {
+		return false
+	}
+
+	if pos == world.Exit.Position {
+		return false
+	}
+
+	for _, spawn := range world.Spawns {
+		if spawn == pos {
+			return false
+		}
+	}
+
+	if _, ok := world.EmitterAt(pos); ok {
+		return false
+	}
+
+	if _, ok := world.MirrorAt(pos); ok {
+		return false
+	}
+
+	return true
 }

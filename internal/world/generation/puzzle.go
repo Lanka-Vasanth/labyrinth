@@ -166,7 +166,7 @@ func tryPlacePuzzle(w *world.World, rng *rand.Rand) error {
 		valid := true
 
 		for _, mirror := range mirrors {
-			if reserved[mirror.Position] || w.IsOccupied(mirror.Position) {
+			if reserved[mirror.Position] || w.HasProp(mirror.Position) {
 				valid = false
 				break
 			}

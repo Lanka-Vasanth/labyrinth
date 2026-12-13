@@ -77,18 +77,20 @@ func placePropGroup(w *world.World, kinds []world.PropKind, count int, attempts 
 	}
 }
 
-func placeProps(w *world.World, cfg PropConfig, rng *rand.Rand) {
-	var solidKinds []world.PropKind
-	var decorativeKinds []world.PropKind
+func placeProps(w *world.World, cfg PropConfig, solid bool, rng *rand.Rand) {
+	var kinds []world.PropKind
 
 	for _, kind := range world.PropKinds() {
-		if kind.Definition().Solid {
-			solidKinds = append(solidKinds, kind)
-		} else {
-			decorativeKinds = append(decorativeKinds, kind)
+		if kind.Definition().Solid == solid {
+			kinds = append(kinds, kind)
 		}
 	}
 
-	placePropGroup(w, solidKinds, cfg.SolidCount, cfg.Attempts, rng)
-	placePropGroup(w, decorativeKinds, cfg.DecorativeCount, cfg.Attempts, rng)
+	count := cfg.DecorativeCount
+
+	if solid {
+		count = cfg.SolidCount
+	}
+
+	placePropGroup(w, kinds, count, cfg.Attempts, rng)
 }

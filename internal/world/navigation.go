@@ -41,6 +41,18 @@ func (world *World) DistancesFrom(start Position) map[Position]int {
 	return distances
 }
 
+func (world *World) UpdateMinDistances(origin Position, minDistances map[Position]int) {
+	distances := world.DistancesFrom(origin)
+
+	for pos, distance := range distances {
+		previous, exists := minDistances[pos]
+
+		if !exists || distance < previous {
+			minDistances[pos] = distance
+		}
+	}
+}
+
 func (world *World) WalkablePositions() []Position {
 	positions := make([]Position, 0)
 

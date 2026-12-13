@@ -37,7 +37,7 @@ func Generate(cfg Config) (*world.World, error) {
 		return nil, fmt.Errorf("disconnected after loop generation")
 	}
 
-	placeProps(w, cfg.Props, propRNG)
+	placeProps(w, cfg.Props, true, propRNG)
 
 	if !w.IsConnected() {
 		return nil, fmt.Errorf("disconnected after prop generation")
@@ -54,6 +54,8 @@ func Generate(cfg Config) (*world.World, error) {
 	if err := placePuzzle(w, puzzleRNG); err != nil {
 		return nil, err
 	}
+
+	placeProps(w, cfg.Props, false, propRNG)
 
 	return w, nil
 }

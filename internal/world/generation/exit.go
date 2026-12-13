@@ -9,24 +9,12 @@ import (
 )
 
 func objectiveCandidates(w *world.World) []world.Position {
-	reserved := make(map[world.Position]bool)
-
-	for _, pos := range w.Spawns {
-		reserved[pos] = true
-	}
-
-	candidates := make([]world.Position, 0)
+	var candidates []world.Position
 
 	for _, pos := range w.WalkablePositions() {
-		if w.IsOccupied(pos) {
-			continue
+		if w.CanPlaceObject(pos) {
+			candidates = append(candidates, pos)
 		}
-
-		if reserved[pos] {
-			continue
-		}
-
-		candidates = append(candidates, pos)
 	}
 
 	return candidates
@@ -89,7 +77,7 @@ func placeExit(w *world.World, rng *rand.Rand) error {
 	minDistances := make(map[world.Position]int)
 
 	for _, spawn := range w.Spawns {
-		updateMinDistances(w, spawn, candidates, minDistances)
+		w.UpdateMinDistances(spawn, minDistances)
 	}
 
 	position, _ := selectDistantPosition(candidates, minDistances, rng)
