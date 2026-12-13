@@ -50,20 +50,20 @@ func DefaultConfig() Config {
 		PlayerCount: 3,
 
 		Rooms: RoomConfig{
-			Count:    8,
+			Count:    10,
 			Attempts: 500,
 
 			MinWidth:  4,
-			MaxWidth:  6,
+			MaxWidth:  7,
 			MinHeight: 4,
-			MaxHeight: 6,
+			MaxHeight: 7,
 
 			MinSpacing:   2,
-			MinEntrances: 2,
-			MaxCoverage:  0.15,
+			MinEntrances: 3,
+			MaxCoverage:  0.20,
 		},
 		Loops: LoopConfig{
-			Chance: 0.15,
+			Chance: 0.30,
 		},
 		Props: PropConfig{
 			SolidCount:      20,
