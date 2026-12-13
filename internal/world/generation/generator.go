@@ -19,8 +19,8 @@ func Generate(cfg Config) (*world.World, error) {
 	loopRNG := rand.New(rand.NewSource(cfg.Seed + 2))
 	propRNG := rand.New(rand.NewSource(cfg.Seed + 3))
 	spawnRNG := rand.New(rand.NewSource(cfg.Seed + 4))
-	objectiveRNG := rand.New(rand.NewSource(cfg.Seed + 5))
-	opticalRNG := rand.New(rand.NewSource(cfg.Seed + 6))
+	exitRNG := rand.New(rand.NewSource(cfg.Seed + 5))
+	puzzleRNG := rand.New(rand.NewSource(cfg.Seed + 6))
 
 	carveLabyrinth(w, rng)
 	if !w.IsConnected() {
@@ -47,11 +47,11 @@ func Generate(cfg Config) (*world.World, error) {
 		return nil, err
 	}
 
-	if err := placeExit(w, objectiveRNG); err != nil {
+	if err := placeExit(w, exitRNG); err != nil {
 		return nil, err
 	}
 
-	if err := placeOptics(w, opticalRNG); err != nil {
+	if err := placePuzzle(w, puzzleRNG); err != nil {
 		return nil, err
 	}
 

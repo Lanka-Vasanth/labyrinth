@@ -1,0 +1,354 @@
+package generation
+
+import (
+	"fmt"
+	"math/rand"
+
+	"github.com/Lanka-Vasanth/labyrinth/internal/world"
+)
+
+var beamDirections = [...]world.Direction{
+	world.North,
+	world.East,
+	world.South,
+	world.West,
+}
+
+func pathsToExit(w *world.World, rng *rand.Rand) map[world.Position]world.Position {
+	exit := w.Exit.Position
+
+	parents := map[world.Position]world.Position{
+		exit: exit,
+	}
+
+	queue := []world.Position{exit}
+
+	for head := 0; head < len(queue); head++ {
+		current := queue[head]
+
+		directions := beamDirections
+
+		rng.Shuffle(len(directions), func(i, j int) {
+			directions[i], directions[j] =
+				directions[j], directions[i]
+		})
+
+		for _, direction := range directions {
+			next := current.Add(direction.Offset())
+
+			if !w.IsWalkable(next) {
+				continue
+			}
+
+			if _, visited := parents[next]; visited {
+				continue
+			}
+
+			parents[next] = current
+			queue = append(queue, next)
+		}
+	}
+
+	return parents
+}
+
+func reconstructPath(
+	start world.Position,
+	exit world.Position,
+	parents map[world.Position]world.Position,
+) []world.Position {
+	if _, ok := parents[start]; !ok {
+		return nil
+	}
+
+	path := []world.Position{start}
+
+	for current := start; current != exit; {
+		current = parents[current]
+		path = append(path, current)
+	}
+
+	return path
+}
+
+func directionBetween(from world.Position, to world.Position) world.Direction {
+	for _, direction := range beamDirections {
+		if from.Add(direction.Offset()) == to {
+			return direction
+		}
+	}
+
+	panic("non-adjacent positions in beam path")
+}
+
+func mirrorsForPath(path []world.Position) []world.Mirror {
+	var mirrors []world.Mirror
+
+	for i := 1; i < len(path)-1; i++ {
+		incoming := directionBetween(path[i-1], path[i])
+
+		outgoing := directionBetween(path[i], path[i+1])
+
+		if incoming == outgoing {
+			continue
+		}
+
+		for _, orientation := range [...]world.MirrorOrientation{
+			world.MirrorNE,
+			world.MirrorES,
+			world.MirrorSW,
+			world.MirrorWN,
+		} {
+			reflected, ok := orientation.Reflect(incoming)
+
+			if ok && reflected == outgoing {
+				mirrors = append(
+					mirrors,
+					world.Mirror{
+						Position:    path[i],
+						Orientation: orientation,
+					},
+				)
+				break
+			}
+		}
+	}
+
+	return mirrors
+}
+
+func tryPlacePuzzle(w *world.World, rng *rand.Rand) error {
+	const targetRoutes = 3
+	const minMirrors = 3
+
+	parents := pathsToExit(w, rng)
+
+	reserved := make(map[world.Position]bool)
+	reserved[w.Exit.Position] = true
+
+	for _, spawn := range w.Spawns {
+		reserved[spawn] = true
+	}
+
+	candidates := objectiveCandidates(w)
+
+	rng.Shuffle(len(candidates), func(i int, j int) {
+		candidates[i], candidates[j] = candidates[j], candidates[i]
+	})
+
+	var accepted []world.WinningRoute
+
+	for _, start := range candidates {
+		if reserved[start] {
+			continue
+		}
+
+		if _, ok := w.EmitterAt(start); ok {
+			continue
+		}
+
+		if _, ok := w.MirrorAt(start); ok {
+			continue
+		}
+
+		path := reconstructPath(start, w.Exit.Position, parents)
+
+		if len(path) < 2 {
+			continue
+		}
+
+		mirrors := mirrorsForPath(path)
+
+		if len(mirrors) < minMirrors {
+			continue
+		}
+
+		valid := true
+
+		for _, mirror := range mirrors {
+			if reserved[mirror.Position] || w.IsOccupied(mirror.Position) {
+				valid = false
+				break
+			}
+
+			if _, ok := w.EmitterAt(mirror.Position); ok {
+				valid = false
+				break
+			}
+		}
+
+		if !valid {
+			continue
+		}
+
+		oldEmitters := w.Emitters
+		oldMirrors := w.Mirrors
+
+		w.Emitters = append(
+			append([]world.Emitter(nil), oldEmitters...),
+			world.Emitter{
+				Position:  start,
+				Direction: directionBetween(path[0], path[1]),
+			},
+		)
+
+		w.Mirrors = mergeMirrors(oldMirrors, mirrors)
+
+		routes := w.EnumerateWinningRoutes()
+
+		valid = len(routes) == len(accepted)+1 && preservesRoutes(accepted, routes)
+
+		if valid && len(routes) == targetRoutes {
+			valid = allRoutesHaveConflict(routes)
+		}
+
+		if !valid {
+			w.Emitters = oldEmitters
+			w.Mirrors = oldMirrors
+			continue
+		}
+
+		accepted = routes
+
+		if len(accepted) == targetRoutes {
+			break
+		}
+
+	}
+
+	if len(accepted) != targetRoutes {
+		return fmt.Errorf("could only construct %d of %d winning woutes", len(accepted), targetRoutes)
+	}
+
+	for i := range w.Emitters {
+		w.Emitters[i].Active = false
+		w.Emitters[i].Direction = beamDirections[rng.Intn(4)]
+	}
+
+	for i := range w.Mirrors {
+		w.Mirrors[i].Orientation = world.MirrorOrientation(rng.Intn(4))
+	}
+
+	return nil
+}
+
+func placePuzzle(w *world.World, rng *rand.Rand) error {
+	const maxAttempts = 32
+
+	var lastErr error
+
+	for attempt := 0; attempt < maxAttempts; attempt++ {
+		w.Emitters = nil
+		w.Mirrors = nil
+
+		err := tryPlacePuzzle(w, rng)
+		if err == nil {
+			return nil
+		}
+
+		lastErr = err
+	}
+
+	w.Emitters = nil
+	w.Mirrors = nil
+
+	return fmt.Errorf(
+		"puzzle placement failed after %d attempts: %w",
+		maxAttempts,
+		lastErr,
+	)
+}
+
+func routesConflict(a world.WinningRoute, b world.WinningRoute) bool {
+	for _, first := range a.Mirrors {
+		for _, second := range b.Mirrors {
+			if first.Index == second.Index && first.Orientation != second.Orientation {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func allRoutesHaveConflict(routes []world.WinningRoute) bool {
+	if len(routes) < 2 {
+		return false
+	}
+
+	for i, route := range routes {
+		conflict := false
+
+		for j, other := range routes {
+			if i == j {
+				continue
+			}
+
+			if routesConflict(route, other) {
+				conflict = true
+				break
+			}
+		}
+
+		if !conflict {
+			return false
+		}
+	}
+
+	return true
+}
+
+func mergeMirrors(existing []world.Mirror, additional []world.Mirror) []world.Mirror {
+	merged := append([]world.Mirror(nil), existing...)
+
+	positions := make(map[world.Position]bool)
+
+	for _, mirror := range merged {
+		positions[mirror.Position] = true
+	}
+
+	for _, mirror := range additional {
+		if positions[mirror.Position] {
+			continue
+		}
+
+		merged = append(merged, mirror)
+		positions[mirror.Position] = true
+	}
+
+	return merged
+}
+
+func sameRoute(a world.WinningRoute, b world.WinningRoute) bool {
+	if a.EmitterIndex != b.EmitterIndex ||
+		a.Direction != b.Direction ||
+		len(a.Segments) != len(b.Segments) {
+		return false
+	}
+
+	for i := range a.Segments {
+		if a.Segments[i] != b.Segments[i] {
+			return false
+		}
+	}
+
+	return true
+}
+
+func preservesRoutes(previous []world.WinningRoute, current []world.WinningRoute) bool {
+	for _, old := range previous {
+		found := false
+
+		for _, candidate := range current {
+			if sameRoute(old, candidate) {
+				found = true
+				break
+			}
+		}
+
+		if !found {
+			return false
+		}
+	}
+
+	return true
+}

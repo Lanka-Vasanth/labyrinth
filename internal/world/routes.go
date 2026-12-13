@@ -1,44 +1,37 @@
-package solver
-
-import "github.com/Lanka-Vasanth/labyrinth/internal/world"
+package world
 
 type MirrorSetting struct {
 	Index       int
-	Orientation world.MirrorOrientation
+	Orientation MirrorOrientation
 }
 
-type Route struct {
+type WinningRoute struct {
 	EmitterIndex int
-	Direction    world.Direction
-	Segments     []world.BeamSegment
+	Direction    Direction
+	Segments     []BeamSegment
 	Mirrors      []MirrorSetting
 }
 
-type rayState struct {
-	Position  world.Position
-	Direction world.Direction
-}
-
 type routeSearch struct {
-	world        *world.World
+	world        *World
 	emitterIndex int
-	direction    world.Direction
-	routes       *[]Route
-	assigned     map[int]world.MirrorOrientation
+	direction    Direction
+	routes       *[]WinningRoute
+	assigned     map[int]MirrorOrientation
 	visited      map[rayState]bool
 
-	segments []world.BeamSegment
+	segments []BeamSegment
 	settings []MirrorSetting
 }
 
-func EnumerateRoutes(w *world.World) []Route {
-	var routes []Route
+func (w *World) EnumerateWinningRoutes() []WinningRoute {
+	var routes []WinningRoute
 
-	directions := [...]world.Direction{
-		world.North,
-		world.East,
-		world.South,
-		world.West,
+	directions := [...]Direction{
+		North,
+		East,
+		South,
+		West,
 	}
 
 	for index, emitter := range w.Emitters {
@@ -52,7 +45,7 @@ func EnumerateRoutes(w *world.World) []Route {
 				emitterIndex: index,
 				direction:    direction,
 				routes:       &routes,
-				assigned:     make(map[int]world.MirrorOrientation),
+				assigned:     make(map[int]MirrorOrientation),
 				visited:      make(map[rayState]bool),
 			}
 
@@ -63,7 +56,7 @@ func EnumerateRoutes(w *world.World) []Route {
 	return routes
 }
 
-func (search *routeSearch) walk(current world.Position, direction world.Direction) {
+func (search *routeSearch) walk(current Position, direction Direction) {
 	state := rayState{
 		Position:  current,
 		Direction: direction,
@@ -85,7 +78,7 @@ func (search *routeSearch) walk(current world.Position, direction world.Directio
 
 	search.segments = append(
 		search.segments,
-		world.BeamSegment{
+		BeamSegment{
 			From: current,
 			To:   next,
 		},
@@ -112,7 +105,7 @@ func (search *routeSearch) walk(current world.Position, direction world.Directio
 	search.walk(next, direction)
 }
 
-func (search *routeSearch) reflect(index int, position world.Position, incoming world.Direction) {
+func (search *routeSearch) reflect(index int, position Position, incoming Direction) {
 	if orientation, ok := search.assigned[index]; ok {
 		outgoing, reflected := orientation.Reflect(incoming)
 
@@ -123,11 +116,11 @@ func (search *routeSearch) reflect(index int, position world.Position, incoming 
 		return
 	}
 
-	orientations := [...]world.MirrorOrientation{
-		world.MirrorNE,
-		world.MirrorES,
-		world.MirrorSW,
-		world.MirrorWN,
+	orientations := [...]MirrorOrientation{
+		MirrorNE,
+		MirrorES,
+		MirrorSW,
+		MirrorWN,
 	}
 
 	for _, orientation := range orientations {
@@ -156,11 +149,11 @@ func (search *routeSearch) reflect(index int, position world.Position, incoming 
 }
 
 func (search *routeSearch) recordRoute() {
-	route := Route{
+	route := WinningRoute{
 		EmitterIndex: search.emitterIndex,
 		Direction:    search.direction,
 
-		Segments: append([]world.BeamSegment(nil), search.segments...),
+		Segments: append([]BeamSegment(nil), search.segments...),
 
 		Mirrors: append([]MirrorSetting(nil), search.settings...),
 	}

@@ -192,7 +192,7 @@ func DrawBeams(screen *ebiten.Image, state *gameplay.State, camera *Camera) {
 	}
 }
 
-func DrawOpticalTarget(
+func DrawPuzzleTarget(
 	screen *ebiten.Image,
 	state *gameplay.State,
 	player *gameplay.Player,
@@ -203,7 +203,7 @@ func DrawOpticalTarget(
 		return
 	}
 
-	emitter, mirror := state.OpticalTarget(player)
+	emitter, mirror := state.PuzzleTarget(player)
 
 	var pos world.Position
 

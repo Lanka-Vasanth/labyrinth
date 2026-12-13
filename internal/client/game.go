@@ -7,7 +7,6 @@ import (
 	"github.com/Lanka-Vasanth/labyrinth/internal/gameplay"
 	"github.com/Lanka-Vasanth/labyrinth/internal/protocol"
 	"github.com/Lanka-Vasanth/labyrinth/internal/world/generation"
-	"github.com/Lanka-Vasanth/labyrinth/internal/world/handcrafted"
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 )
@@ -74,9 +73,6 @@ func NewGame() (*Game, error) {
 	game.Config = cfg
 
 	return game, nil
-
-	// world := handcrafted.NewPuzzle()
-	// return newGame(gameplay.NewState(world)), nil
 }
 
 func newGame(state *gameplay.State) *Game {
@@ -106,17 +102,14 @@ func (game *Game) Update() error {
 	}
 
 	if inpututil.IsKeyJustPressed(ebiten.KeyF5) {
-		// game.Config.Seed++
-		//
-		// world, err := generation.Generate(game.Config)
-		// if err != nil {
-		// 	return err
-		// }
-		//
-		// game.State = gameplay.NewState(world)
-		// game.LocalPlayerIndex = 0
+		game.Config.Seed++
 
-		game.State = gameplay.NewState(handcrafted.NewPuzzle())
+		world, err := generation.Generate(game.Config)
+		if err != nil {
+			return err
+		}
+
+		game.State = gameplay.NewState(world)
 		game.LocalPlayerIndex = 0
 	}
 
@@ -274,7 +267,7 @@ func (game *Game) Draw(screen *ebiten.Image) {
 	DrawMirrors(game.Viewport, game.State.World, game.Camera)
 	DrawExit(game.Viewport, game.State.World, game.Camera)
 
-	DrawOpticalTarget(game.Viewport, game.State, player, game.Camera)
+	DrawPuzzleTarget(game.Viewport, game.State, player, game.Camera)
 
 	DrawMarkers(game.Viewport, game.State, game.Camera)
 

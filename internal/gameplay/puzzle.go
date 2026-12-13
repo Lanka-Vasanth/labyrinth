@@ -6,7 +6,7 @@ import (
 	"github.com/Lanka-Vasanth/labyrinth/internal/world"
 )
 
-func (state *State) OpticalTarget(player *Player) (*world.Emitter, *world.Mirror) {
+func (state *State) PuzzleTarget(player *Player) (*world.Emitter, *world.Mirror) {
 	var emitter *world.Emitter
 	var mirror *world.Mirror
 
@@ -50,7 +50,7 @@ func (state *State) OpticalTarget(player *Player) (*world.Emitter, *world.Mirror
 func (state *State) toggleEmitter(emitter *world.Emitter) {
 	emitter.Active = !emitter.Active
 
-	state.refreshOptics()
+	state.refreshBeams()
 }
 
 func (state *State) Rotate(playerID int) bool {
@@ -64,7 +64,7 @@ func (state *State) Rotate(playerID int) bool {
 		return false
 	}
 
-	emitter, mirror := state.OpticalTarget(player)
+	emitter, mirror := state.PuzzleTarget(player)
 
 	switch {
 	case emitter != nil:
@@ -77,12 +77,12 @@ func (state *State) Rotate(playerID int) bool {
 		return false
 	}
 
-	state.refreshOptics()
+	state.refreshBeams()
 
 	return true
 }
 
-func (state *State) refreshOptics() {
+func (state *State) refreshBeams() {
 	trace := state.World.TraceActiveEmitters()
 
 	state.Beams = trace.Segments

@@ -37,7 +37,7 @@ func NewState(w *world.World) *State {
 		)
 	}
 
-	state.refreshOptics()
+	state.refreshBeams()
 
 	return state
 }

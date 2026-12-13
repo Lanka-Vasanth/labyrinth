@@ -408,7 +408,7 @@ func drawOpticalControls(
 		return
 	}
 
-	emitter, mirror := state.OpticalTarget(player)
+	emitter, mirror := state.PuzzleTarget(player)
 
 	var firstLine string
 	var secondLine string
