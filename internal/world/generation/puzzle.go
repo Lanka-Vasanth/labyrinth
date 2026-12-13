@@ -2,7 +2,9 @@ package generation
 
 import (
 	"fmt"
+	"math"
 	"math/rand"
+	"sort"
 
 	"github.com/Lanka-Vasanth/labyrinth/internal/world"
 )
@@ -21,19 +23,39 @@ func pathsToExit(w *world.World, rng *rand.Rand) map[world.Position]world.Positi
 		exit: exit,
 	}
 
-	queue := []world.Position{exit}
+	var visit func(world.Position, world.Direction, bool)
 
-	for head := 0; head < len(queue); head++ {
-		current := queue[head]
-
+	visit = func(
+		current world.Position,
+		incoming world.Direction,
+		hasIncoming bool,
+	) {
 		directions := beamDirections
 
-		rng.Shuffle(len(directions), func(i, j int) {
-			directions[i], directions[j] =
-				directions[j], directions[i]
+		rng.Shuffle(len(directions), func(i int, j int) {
+			directions[i], directions[j] = directions[j], directions[i]
 		})
 
+		if hasIncoming {
+			for i, direction := range directions {
+				if direction == incoming {
+					directions[0], directions[i] = directions[i], directions[0]
+					break
+				}
+			}
+		}
+
 		for _, direction := range directions {
+			if hasIncoming {
+				if direction == incoming.Opposite() {
+					continue
+				}
+
+				if direction != incoming && !w.CanPlaceObject(current) {
+					continue
+				}
+			}
+
 			next := current.Add(direction.Offset())
 
 			if !w.IsWalkable(next) {
@@ -45,9 +67,12 @@ func pathsToExit(w *world.World, rng *rand.Rand) map[world.Position]world.Positi
 			}
 
 			parents[next] = current
-			queue = append(queue, next)
+
+			visit(next, direction, true)
 		}
 	}
+
+	visit(exit, world.North, false)
 
 	return parents
 }
@@ -119,7 +144,7 @@ func mirrorsForPath(path []world.Position) []world.Mirror {
 
 func tryPlacePuzzle(w *world.World, rng *rand.Rand) error {
 	const targetRoutes = 3
-	const minMirrors = 3
+	const minRouteLength = 60
 
 	parents := pathsToExit(w, rng)
 
@@ -130,15 +155,49 @@ func tryPlacePuzzle(w *world.World, rng *rand.Rand) error {
 		reserved[spawn] = true
 	}
 
-	candidates := objectiveCandidates(w)
+	type candidate struct {
+		position world.Position
+		path     []world.Position
+		score    int
+	}
 
-	rng.Shuffle(len(candidates), func(i int, j int) {
-		candidates[i], candidates[j] = candidates[j], candidates[i]
+	var candidates []candidate
+
+	exit := w.Exit.Position
+
+	for _, position := range objectiveCandidates(w) {
+		path := reconstructPath(position, exit, parents)
+
+		if len(path) < 2 {
+			continue
+		}
+
+		dx := math.Abs(float64(position.X - exit.X))
+		dy := math.Abs(float64(position.Y - exit.Y))
+
+		separation := int(dx) + int(dy)
+
+		candidates = append(candidates, candidate{
+			position: position,
+			path:     path,
+			score:    len(path) - 1 + separation,
+		})
+	}
+
+	rng.Shuffle(len(candidates), func(i, j int) {
+		candidates[i], candidates[j] =
+			candidates[j], candidates[i]
+	})
+
+	sort.SliceStable(candidates, func(i, j int) bool {
+		return candidates[i].score > candidates[j].score
 	})
 
 	var accepted []world.WinningRoute
 
-	for _, start := range candidates {
+	for _, candidate := range candidates {
+		start := candidate.position
+
 		if reserved[start] {
 			continue
 		}
@@ -151,17 +210,13 @@ func tryPlacePuzzle(w *world.World, rng *rand.Rand) error {
 			continue
 		}
 
-		path := reconstructPath(start, w.Exit.Position, parents)
+		path := candidate.path
 
-		if len(path) < 2 {
+		if len(path)-1 < minRouteLength {
 			continue
 		}
 
 		mirrors := mirrorsForPath(path)
-
-		if len(mirrors) < minMirrors {
-			continue
-		}
 
 		valid := true
 
@@ -202,6 +257,15 @@ func tryPlacePuzzle(w *world.World, rng *rand.Rand) error {
 			valid = allRoutesHaveConflict(routes)
 		}
 
+		if valid {
+			for _, route := range routes {
+				if len(route.Segments) < minRouteLength {
+					valid = false
+					break
+				}
+			}
+		}
+
 		if !valid {
 			w.Emitters = oldEmitters
 			w.Mirrors = oldMirrors
@@ -217,7 +281,18 @@ func tryPlacePuzzle(w *world.World, rng *rand.Rand) error {
 	}
 
 	if len(accepted) != targetRoutes {
-		return fmt.Errorf("could only construct %d of %d winning woutes", len(accepted), targetRoutes)
+		return fmt.Errorf("could only construct %d of %d winning routes", len(accepted), targetRoutes)
+	}
+
+	for i, route := range accepted {
+		fmt.Printf(
+			"Route %d: emitter=%v exit=%v length=%d mirrors=%d\n",
+			i+1,
+			w.Emitters[route.EmitterIndex].Position,
+			w.Exit.Position,
+			len(route.Segments),
+			len(route.Mirrors),
+		)
 	}
 
 	for i := range w.Emitters {
