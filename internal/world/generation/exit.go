@@ -1,7 +1,6 @@
 package generation
 
 import (
-	"fmt"
 	"math/rand"
 	"sort"
 
@@ -20,59 +19,8 @@ func objectiveCandidates(w *world.World) []world.Position {
 	return candidates
 }
 
-func updateMinDistances(w *world.World,
-	origin world.Position,
-	candidates []world.Position,
-	minDistances map[world.Position]int,
-) {
-	distances := w.DistancesFrom(origin)
-
-	for _, pos := range candidates {
-		distance, reachable := distances[pos]
-
-		if !reachable {
-			continue
-		}
-
-		previous, exists := minDistances[pos]
-
-		if !exists || distance < previous {
-			minDistances[pos] = distance
-		}
-	}
-}
-
-func selectDistantPosition(
-	candidates []world.Position,
-	minDistances map[world.Position]int,
-	rng *rand.Rand,
-) (world.Position, []world.Position) {
-	sort.SliceStable(candidates, func(i, j int) bool {
-		return minDistances[candidates[i]] >
-			minDistances[candidates[j]]
-	})
-
-	poolSize := len(candidates) / 5
-
-	if poolSize < 1 {
-		poolSize = 1
-	}
-
-	index := rng.Intn(poolSize)
-	selected := candidates[index]
-
-	candidates[index] = candidates[len(candidates)-1]
-	candidates = candidates[:len(candidates)-1]
-
-	return selected, candidates
-}
-
-func placeExit(w *world.World, rng *rand.Rand) error {
+func exitCandidates(w *world.World, rng *rand.Rand) []world.Position {
 	candidates := objectiveCandidates(w)
-
-	if len(candidates) == 0 {
-		return fmt.Errorf("no avilabale exit positons")
-	}
 
 	minDistances := make(map[world.Position]int)
 
@@ -80,11 +28,13 @@ func placeExit(w *world.World, rng *rand.Rand) error {
 		w.UpdateMinDistances(spawn, minDistances)
 	}
 
-	position, _ := selectDistantPosition(candidates, minDistances, rng)
+	rng.Shuffle(len(candidates), func(i int, j int) {
+		candidates[i], candidates[j] = candidates[j], candidates[i]
+	})
 
-	w.Exit = world.Exit{
-		Position: position,
-	}
+	sort.SliceStable(candidates, func(i int, j int) bool {
+		return minDistances[candidates[i]] > minDistances[candidates[j]]
+	})
 
-	return nil
+	return candidates
 }

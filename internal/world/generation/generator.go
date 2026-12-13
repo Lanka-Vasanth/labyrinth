@@ -47,11 +47,7 @@ func Generate(cfg Config) (*world.World, error) {
 		return nil, err
 	}
 
-	if err := placeExit(w, exitRNG); err != nil {
-		return nil, err
-	}
-
-	if err := placePuzzle(w, puzzleRNG); err != nil {
+	if err := placePuzzle(w, exitRNG, puzzleRNG); err != nil {
 		return nil, err
 	}
 

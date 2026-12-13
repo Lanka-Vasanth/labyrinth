@@ -232,31 +232,45 @@ func tryPlacePuzzle(w *world.World, rng *rand.Rand) error {
 	return nil
 }
 
-func placePuzzle(w *world.World, rng *rand.Rand) error {
-	const maxAttempts = 32
+func placePuzzle(w *world.World, exitRNG *rand.Rand, puzzleRNG *rand.Rand) error {
+	const maxExitCandidates = 8
+	const attemptsPerExit = 4
+
+	candidates := exitCandidates(w, exitRNG)
+
+	if len(candidates) == 0 {
+		return fmt.Errorf("no available exit positions")
+	}
 
 	var lastErr error
 
-	for attempt := 0; attempt < maxAttempts; attempt++ {
-		w.Emitters = nil
-		w.Mirrors = nil
-
-		err := tryPlacePuzzle(w, rng)
-		if err == nil {
-			return nil
+	for i, position := range candidates {
+		if i >= maxExitCandidates {
+			break
 		}
 
-		lastErr = err
+		w.Exit = world.Exit{
+			Position: position,
+		}
+
+		for attempt := 0; attempt < attemptsPerExit; attempt++ {
+			w.Emitters = nil
+			w.Mirrors = nil
+
+			err := tryPlacePuzzle(w, puzzleRNG)
+			if err == nil {
+				return nil
+			}
+
+			lastErr = err
+		}
 	}
 
+	w.Exit = world.Exit{}
 	w.Emitters = nil
 	w.Mirrors = nil
 
-	return fmt.Errorf(
-		"puzzle placement failed after %d attempts: %w",
-		maxAttempts,
-		lastErr,
-	)
+	return fmt.Errorf("Could not construct beam puzzle %w", lastErr)
 }
 
 func routesConflict(a world.WinningRoute, b world.WinningRoute) bool {
