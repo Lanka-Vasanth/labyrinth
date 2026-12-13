@@ -79,70 +79,23 @@ func selectDistantPosition(
 	return selected, candidates
 }
 
-func placeObjectives(
-	w *world.World,
-	switchCount int,
-	rng *rand.Rand,
-) error {
-	if switchCount <= 0 {
-		return fmt.Errorf("invalid switch count")
-	}
-
+func placeExit(w *world.World, rng *rand.Rand) error {
 	candidates := objectiveCandidates(w)
 
-	if len(candidates) < switchCount+1 {
-		return fmt.Errorf("not enough objective candidates")
+	if len(candidates) == 0 {
+		return fmt.Errorf("no avilabale exit positons")
 	}
-
-	rng.Shuffle(len(candidates), func(i, j int) {
-		candidates[i], candidates[j] =
-			candidates[j], candidates[i]
-	})
 
 	minDistances := make(map[world.Position]int)
 
 	for _, spawn := range w.Spawns {
-		updateMinDistances(
-			w,
-			spawn,
-			candidates,
-			minDistances,
-		)
+		updateMinDistances(w, spawn, candidates, minDistances)
 	}
 
-	w.Switches = make([]world.Switch, 0, switchCount)
-
-	for i := 0; i < switchCount; i++ {
-		var pos world.Position
-
-		pos, candidates = selectDistantPosition(
-			candidates,
-			minDistances,
-			rng,
-		)
-
-		w.Switches = append(w.Switches, world.Switch{
-			Position:  pos,
-			Activated: false,
-		})
-
-		updateMinDistances(
-			w,
-			pos,
-			candidates,
-			minDistances,
-		)
-	}
-
-	exitPos, _ := selectDistantPosition(
-		candidates,
-		minDistances,
-		rng,
-	)
+	position, _ := selectDistantPosition(candidates, minDistances, rng)
 
 	w.Exit = world.Exit{
-		Position: exitPos,
-		Unlocked: false,
+		Position: position,
 	}
 
 	return nil

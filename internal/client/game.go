@@ -7,6 +7,7 @@ import (
 	"github.com/Lanka-Vasanth/labyrinth/internal/gameplay"
 	"github.com/Lanka-Vasanth/labyrinth/internal/protocol"
 	"github.com/Lanka-Vasanth/labyrinth/internal/world/generation"
+	"github.com/Lanka-Vasanth/labyrinth/internal/world/handcrafted"
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 )
@@ -73,6 +74,9 @@ func NewGame() (*Game, error) {
 	game.Config = cfg
 
 	return game, nil
+
+	// world := handcrafted.NewPuzzle()
+	// return newGame(gameplay.NewState(world)), nil
 }
 
 func newGame(state *gameplay.State) *Game {
@@ -102,14 +106,17 @@ func (game *Game) Update() error {
 	}
 
 	if inpututil.IsKeyJustPressed(ebiten.KeyF5) {
-		game.Config.Seed++
+		// game.Config.Seed++
+		//
+		// world, err := generation.Generate(game.Config)
+		// if err != nil {
+		// 	return err
+		// }
+		//
+		// game.State = gameplay.NewState(world)
+		// game.LocalPlayerIndex = 0
 
-		world, err := generation.Generate(game.Config)
-		if err != nil {
-			return err
-		}
-
-		game.State = gameplay.NewState(world)
+		game.State = gameplay.NewState(handcrafted.NewPuzzle())
 		game.LocalPlayerIndex = 0
 	}
 
