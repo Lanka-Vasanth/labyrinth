@@ -50,6 +50,7 @@ type WorldData struct {
 
 	Spawns []world.Position `json:"spawns"`
 
+	Switches  []world.Switch  `json:"switches"`
 	Emitters  []world.Emitter `json:"emitters"`
 	Mirrors   []world.Mirror  `json:"mirrors"`
 	Batteries []world.Battery `json:"batteries"`
@@ -71,6 +72,7 @@ type Snapshot struct {
 	Tick    uint64           `json:"tick"`
 	Players []PlayerSnapshot `json:"players"`
 
+	Switches  []world.Switch    `json:"switches"`
 	Emitters  []world.Emitter   `json:"emitters"`
 	Mirrors   []world.Mirror    `json:"mirrors"`
 	Batteries []world.Battery   `json:"batteries"`

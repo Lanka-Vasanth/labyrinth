@@ -44,8 +44,8 @@ type Config struct {
 
 func DefaultConfig() Config {
 	return Config{
-		Width:       61,
-		Height:      61,
+		Width:       41,
+		Height:      41,
 		Seed:        96,
 		PlayerCount: 3,
 

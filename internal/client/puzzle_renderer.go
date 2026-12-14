@@ -258,6 +258,60 @@ func DrawBatteries(
 	}
 }
 
+func DrawSwitches(
+	screen *ebiten.Image,
+	w *world.World,
+	camera *Camera,
+) {
+	scale := float32(camera.Scale())
+
+	for _, receiver := range w.Switches {
+		x, y := tileCenter(camera, receiver.Position)
+
+		clr := spawnColors[receiver.OwnerSlot]
+
+		size := scale * 0.60
+		left := x - size/2
+		top := y - size/2
+
+		vector.FillRect(
+			screen,
+			left, top,
+			size, size,
+			color.RGBA{35, 39, 44, 255},
+			true,
+		)
+
+		vector.StrokeRect(
+			screen,
+			left, top,
+			size, size,
+			scale*0.045,
+			clr,
+			true,
+		)
+
+		if receiver.Active {
+			vector.FillCircle(
+				screen,
+				x, y,
+				scale*0.19,
+				clr,
+				true,
+			)
+		} else {
+			vector.StrokeCircle(
+				screen,
+				x, y,
+				scale*0.19,
+				scale*0.035,
+				clr,
+				true,
+			)
+		}
+	}
+}
+
 func drawBattery(
 	screen *ebiten.Image,
 	x, y, size float32,

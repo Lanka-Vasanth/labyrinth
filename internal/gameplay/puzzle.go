@@ -115,7 +115,17 @@ func (state *State) refreshBeams() {
 
 	state.Beams = trace.Segments
 
-	if trace.HitExit {
+	for _, hit := range trace.Hits {
+		reciever := &state.World.Switches[hit.SwitchIndex]
+
+		if reciever.OwnerSlot != hit.OwnerSlot {
+			continue
+		}
+
+		reciever.Active = true
+	}
+
+	if state.World.AllSwitchesActive() {
 		state.World.Exit.Unlocked = true
 	}
 }

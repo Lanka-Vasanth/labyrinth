@@ -24,9 +24,19 @@ type BeamSegment struct {
 	To   Position
 }
 
+type SwitchHit struct {
+	SwitchIndex int
+	OwnerSlot   int
+}
+
 type TraceResult struct {
+	Segments    []BeamSegment
+	SwitchIndex int
+}
+
+type ActiveTraceResult struct {
 	Segments []BeamSegment
-	HitExit  bool
+	Hits     []SwitchHit
 }
 
 type rayState struct {
@@ -104,7 +114,9 @@ func (world *World) CanEmit(pos Position, direction Direction) bool {
 }
 
 func (world *World) TraceRay(start Position, direction Direction) TraceResult {
-	var result TraceResult
+	result := TraceResult{
+		SwitchIndex: -1,
+	}
 
 	if !world.CanEmit(start, direction) {
 		return result
@@ -140,8 +152,8 @@ func (world *World) TraceRay(start Position, direction Direction) TraceResult {
 			},
 		)
 
-		if next == world.Exit.Position {
-			result.HitExit = true
+		if index, ok := world.SwitchAt(next); ok {
+			result.SwitchIndex = index
 			return result
 		}
 
@@ -163,11 +175,13 @@ func (world *World) TraceRay(start Position, direction Direction) TraceResult {
 	}
 }
 
-func (world *World) TraceActiveEmitters() TraceResult {
-	var result TraceResult
+func (world *World) TraceActiveEmitters() ActiveTraceResult {
+	var result ActiveTraceResult
 
 	for _, emitter := range world.Emitters {
-		if world.InsertedBatteryAt(emitter.Position) == nil {
+		battery := world.InsertedBatteryAt(emitter.Position)
+
+		if battery == nil {
 			continue
 		}
 
@@ -175,8 +189,14 @@ func (world *World) TraceActiveEmitters() TraceResult {
 
 		result.Segments = append(result.Segments, trace.Segments...)
 
-		if trace.HitExit {
-			result.HitExit = true
+		if trace.SwitchIndex >= 0 {
+			result.Hits = append(
+				result.Hits,
+				SwitchHit{
+					SwitchIndex: trace.SwitchIndex,
+					OwnerSlot:   battery.OwnerSlot,
+				},
+			)
 		}
 	}
 

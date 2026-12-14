@@ -21,6 +21,7 @@ func NewWorldData(state *gameplay.State) WorldData {
 
 		Spawns: slices.Clone(world.Spawns),
 
+		Switches:  slices.Clone(world.Switches),
 		Emitters:  slices.Clone(world.Emitters),
 		Mirrors:   slices.Clone(world.Mirrors),
 		Batteries: slices.Clone(world.Batteries),
@@ -75,6 +76,34 @@ func (data WorldData) BuildWorld() (*world.World, error) {
 		}
 
 		w.Mirrors = append(w.Mirrors, mirror)
+	}
+
+	if len(data.Switches) == 0 {
+		return nil, fmt.Errorf("missing switches")
+	}
+
+	seenSwitchOwners := make(map[int]bool)
+
+	for _, receiver := range data.Switches {
+		if receiver.OwnerSlot < 0 ||
+			receiver.OwnerSlot >= len(w.Spawns) ||
+			seenSwitchOwners[receiver.OwnerSlot] {
+			return nil, fmt.Errorf(
+				"invalid switch owner: %d",
+				receiver.OwnerSlot,
+			)
+		}
+
+		if !w.CanPlaceObject(receiver.Position) {
+			return nil, fmt.Errorf(
+				"invalid switch position: %v",
+				receiver.Position,
+			)
+		}
+
+		seenSwitchOwners[receiver.OwnerSlot] = true
+
+		w.Switches = append(w.Switches, receiver)
 	}
 
 	if len(data.Batteries) != len(w.Spawns) {

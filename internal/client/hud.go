@@ -37,6 +37,19 @@ func DrawHUD(
 	if state.Phase == gameplay.PhaseFinished {
 		drawGameResults(screen, state)
 	}
+
+	progress := fmt.Sprintf(
+		"SWITCHES: %d / %d",
+		state.World.ActiveSwitchCount(),
+		len(state.World.Switches),
+	)
+
+	drawLabel(
+		screen,
+		progress,
+		UIPadding+12,
+		UIPadding+8,
+	)
 }
 
 func drawPhaseHeader(
@@ -111,7 +124,7 @@ func drawSidebar(
 
 	width := SidebarWidth - padding*2
 
-	drawLabel(screen, "OPTICAL COMPASS", x, y)
+	drawLabel(screen, "POSITION INDICATOR", x, y)
 
 	y += 24
 

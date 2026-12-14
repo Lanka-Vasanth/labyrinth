@@ -380,6 +380,7 @@ func (game *Game) Draw(screen *ebiten.Image) {
 
 	DrawBeams(game.Viewport, game.State, game.Camera)
 
+	DrawSwitches(game.Viewport, game.State.World, game.Camera)
 	DrawEmitters(game.Viewport, game.State.World, game.Camera)
 	DrawMirrors(game.Viewport, game.State.World, game.Camera)
 	DrawBatteries(game.Viewport, game.State.World, game.Camera)
@@ -434,6 +435,7 @@ func (game *Game) applySnapshot(snapshot protocol.Snapshot) {
 	state.Phase = snapshot.Phase
 	state.TimeRemaining = snapshot.TimeRemaining
 
+	state.World.Switches = snapshot.Switches
 	state.World.Emitters = snapshot.Emitters
 	state.World.Mirrors = snapshot.Mirrors
 	state.World.Batteries = snapshot.Batteries

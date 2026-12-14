@@ -7,6 +7,7 @@ type MirrorSetting struct {
 
 type WinningRoute struct {
 	EmitterIndex int
+	SwitchIndex  int
 	Direction    Direction
 	Segments     []BeamSegment
 	Mirrors      []MirrorSetting
@@ -88,8 +89,8 @@ func (search *routeSearch) walk(current Position, direction Direction) {
 		search.segments = search.segments[:len(search.segments)-1]
 	}()
 
-	if next == search.world.Exit.Position {
-		search.recordRoute()
+	if index, ok := search.world.SwitchAt(next); ok {
+		search.recordRoute(index)
 		return
 	}
 
@@ -148,9 +149,10 @@ func (search *routeSearch) reflect(index int, position Position, incoming Direct
 	}
 }
 
-func (search *routeSearch) recordRoute() {
+func (search *routeSearch) recordRoute(switchIndex int) {
 	route := WinningRoute{
 		EmitterIndex: search.emitterIndex,
+		SwitchIndex:  switchIndex,
 		Direction:    search.direction,
 
 		Segments: append([]BeamSegment(nil), search.segments...),

@@ -23,23 +23,23 @@ type puzzleRoute struct {
 }
 
 func pathsFromApproach(w *world.World, approach world.Direction, rng *rand.Rand) map[world.Position]world.Position {
-	exit := w.Exit.Position
-	first := exit.Add(approach.Offset())
+	destination := w.Switches[0].Position
+	first := destination.Add(approach.Offset())
 
 	if !w.IsWalkable(first) {
 		return nil
 	}
 
 	parents := map[world.Position]world.Position{
-		exit:  exit,
-		first: exit,
+		destination: destination,
+		first:       destination,
 	}
 
 	blocked := make(map[world.Position]bool)
 
 	for _, direction := range beamDirections {
 		if direction != approach {
-			blocked[exit.Add(direction.Offset())] = true
+			blocked[destination.Add(direction.Offset())] = true
 		}
 	}
 
@@ -163,12 +163,12 @@ func routeCandidates(w *world.World, approach world.Direction, rng *rand.Rand) [
 		return nil
 	}
 
-	exit := w.Exit.Position
+	destination := w.Switches[0].Position
 
 	var candidates []puzzleRoute
 
 	for _, position := range objectiveCandidates(w) {
-		path := reconstructPath(position, exit, parents)
+		path := reconstructPath(position, destination, parents)
 
 		length := len(path) - 1
 
@@ -178,8 +178,8 @@ func routeCandidates(w *world.World, approach world.Direction, rng *rand.Rand) [
 
 		mirrors := mirrorsForPath(path)
 
-		dx := math.Abs(float64(position.X - exit.X))
-		dy := math.Abs(float64(position.Y - exit.Y))
+		dx := math.Abs(float64(position.X - destination.X))
+		dy := math.Abs(float64(position.Y - destination.Y))
 
 		separation := int(dx + dy)
 
@@ -399,6 +399,10 @@ func matchesIntendedRoutes(intended []puzzleRoute, actual []world.WinningRoute) 
 
 		for _, winning := range actual {
 			if winning.EmitterIndex != i {
+				continue
+			}
+
+			if winning.SwitchIndex != 0 {
 				continue
 			}
 
@@ -685,10 +689,10 @@ func tryPlacePuzzle(w *world.World, rng *rand.Rand) error {
 			float64(len(route.Mirrors)+1)
 
 		fmt.Printf(
-			"Route %d: emitter=%v exit=%v length=%d mirrors=%d avgStraight=%.1f\n",
+			"Route %d: emitter=%v switch=%v length=%d mirrors=%d avgStraight=%.1f\n",
 			i+1,
 			w.Emitters[route.EmitterIndex].Position,
-			w.Exit.Position,
+			w.Switches[route.SwitchIndex].Position,
 			len(route.Segments),
 			len(route.Mirrors),
 			average,
@@ -726,8 +730,8 @@ func tryPlacePuzzle(w *world.World, rng *rand.Rand) error {
 }
 
 func placePuzzle(w *world.World, exitRNG *rand.Rand, puzzleRNG *rand.Rand) error {
-	const maxExitCandidates = 8
-	const attemptsPerExit = 4
+	const maxCandidates = 8
+	const attemptsPerCandidate = 4
 
 	candidates := exitCandidates(w, exitRNG)
 
@@ -738,28 +742,45 @@ func placePuzzle(w *world.World, exitRNG *rand.Rand, puzzleRNG *rand.Rand) error
 	var lastErr error
 
 	for i, position := range candidates {
-		if i >= maxExitCandidates {
+		if i >= maxCandidates {
 			break
 		}
 
-		w.Exit = world.Exit{
-			Position: position,
+		w.Switches = []world.Switch{
+			{
+				Position:  position,
+				OwnerSlot: 0,
+			},
 		}
 
-		for attempt := 0; attempt < attemptsPerExit; attempt++ {
+		for attempt := 0; attempt < attemptsPerCandidate; attempt++ {
 			w.Emitters = nil
 			w.Mirrors = nil
 
-			err := tryPlacePuzzle(w, puzzleRNG)
-			if err == nil {
-				return nil
+			if err := tryPlacePuzzle(w, puzzleRNG); err != nil {
+				lastErr = err
+				continue
 			}
 
-			lastErr = err
+			exits := exitCandidates(w, exitRNG)
+
+			if len(exits) == 0 {
+				lastErr = fmt.Errorf(
+					"no available exit position",
+				)
+				continue
+			}
+
+			w.Exit = world.Exit{
+				Position: exits[0],
+			}
+
+			return nil
 		}
 	}
 
 	w.Exit = world.Exit{}
+	w.Switches = nil
 	w.Emitters = nil
 	w.Mirrors = nil
 

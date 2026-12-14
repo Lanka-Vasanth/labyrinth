@@ -37,6 +37,10 @@ func (state *State) CanPlaceMarker(pos world.Position) bool {
 		return false
 	}
 
+	if _, ok := state.World.SwitchAt(pos); ok {
+		return false
+	}
+
 	if _, ok := state.World.EmitterAt(pos); ok {
 		return false
 	}
