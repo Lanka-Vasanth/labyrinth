@@ -59,6 +59,7 @@ type WorldData struct {
 
 type PlayerSnapshot struct {
 	ID      int                `json:"id"`
+	Slot    int                `json:"slot"`
 	X       float64            `json:"x"`
 	Y       float64            `json:"y"`
 	Facing  gameplay.Direction `json:"facing"`

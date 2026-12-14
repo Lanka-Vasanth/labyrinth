@@ -17,7 +17,8 @@ const (
 )
 
 type Player struct {
-	ID int
+	ID   int
+	Slot int
 
 	X float64
 	Y float64
@@ -33,6 +34,7 @@ type Player struct {
 func NewPlayer(id int, spawn world.Position) *Player {
 	return &Player{
 		ID:     id,
+		Slot:   id,
 		X:      float64(spawn.X) + 0.5,
 		Y:      float64(spawn.Y) + 0.5,
 		Facing: South,

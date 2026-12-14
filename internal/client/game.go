@@ -445,6 +445,7 @@ func (game *Game) applySnapshot(snapshot protocol.Snapshot) {
 			players,
 			&gameplay.Player{
 				ID:      player.ID,
+				Slot:    player.Slot,
 				X:       player.X,
 				Y:       player.Y,
 				Facing:  player.Facing,

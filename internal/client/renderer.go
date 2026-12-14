@@ -79,7 +79,7 @@ func DrawPlayers(screen *ebiten.Image, state *gameplay.State, camera *Camera) {
 
 		radius := float32(gameplay.PlayerRadius * camera.Scale())
 
-		clr := spawnColors[player.ID%len(spawnColors)]
+		clr := spawnColors[player.Slot]
 
 		vector.FillCircle(
 			screen,
@@ -218,7 +218,12 @@ func DrawMarkers(screen *ebiten.Image, state *gameplay.State, camera *Camera) {
 			float64(marker.Position.Y)+0.5,
 		)
 
-		clr := spawnColors[marker.OwnerID%len(spawnColors)]
+		owner := state.PlayerByID(marker.OwnerID)
+		if owner == nil {
+			continue
+		}
+
+		clr := spawnColors[owner.Slot]
 
 		var dx float32
 		var dy float32

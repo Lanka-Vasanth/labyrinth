@@ -108,7 +108,7 @@ func DrawPositionIndicator(
 		player.Y,
 	)
 
-	clr := spawnColors[player.ID%len(spawnColors)]
+	clr := spawnColors[player.Slot]
 
 	vector.FillCircle(
 		screen,

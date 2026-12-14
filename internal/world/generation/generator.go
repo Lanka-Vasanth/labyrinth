@@ -3,11 +3,24 @@ package generation
 import (
 	"fmt"
 	"math/rand"
+	"time"
 
 	"github.com/Lanka-Vasanth/labyrinth/internal/world"
 )
 
 func Generate(cfg Config) (*world.World, error) {
+	started := time.Now()
+
+	defer func() {
+		fmt.Printf("Generation: seed=%d players=%d size=%dx%d duration=%s\n",
+			cfg.Seed,
+			cfg.PlayerCount,
+			cfg.Width,
+			cfg.Height,
+			time.Since(started),
+		)
+	}()
+
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
@@ -47,9 +60,12 @@ func Generate(cfg Config) (*world.World, error) {
 		return nil, err
 	}
 
+	puzzleStarted := time.Now()
 	if err := placePuzzle(w, exitRNG, puzzleRNG); err != nil {
 		return nil, err
 	}
+
+	fmt.Printf("Puzzle Generation: %s\n", time.Since(puzzleStarted))
 
 	placeProps(w, cfg.Props, false, propRNG)
 

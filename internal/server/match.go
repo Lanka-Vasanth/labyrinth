@@ -92,6 +92,7 @@ func (match *Match) snapshot() protocol.Snapshot {
 			snapshot.Players,
 			protocol.PlayerSnapshot{
 				ID:      player.ID,
+				Slot:    player.Slot,
 				X:       player.X,
 				Y:       player.Y,
 				Facing:  player.Facing,

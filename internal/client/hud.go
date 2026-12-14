@@ -231,7 +231,7 @@ func drawMarkerInventory(
 		return
 	}
 
-	clr := spawnColors[player.ID%len(spawnColors)]
+	clr := spawnColors[player.Slot]
 
 	for i := 0; i < limit; i++ {
 		sx := float32(x + i*(slotSize+gap))
@@ -309,7 +309,7 @@ func drawTeamPanel(
 
 		cy := float32(y + 34)
 
-		clr := spawnColors[player.ID%len(spawnColors)]
+		clr := spawnColors[player.Slot]
 
 		if player.Escaped {
 			clr = uiMuted
