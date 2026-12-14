@@ -2,7 +2,6 @@ package client
 
 import (
 	"context"
-	"fmt"
 	"time"
 
 	"github.com/Lanka-Vasanth/labyrinth/internal/protocol"
@@ -16,10 +15,11 @@ type Network struct {
 	cancel context.CancelFunc
 
 	incoming chan protocol.Snapshot
+	messages chan protocol.ServerMessage
 	outgoing chan protocol.ClientMessage
 }
 
-func Connect(url string) (*Network, protocol.ServerMessage, error) {
+func Connect(url string) (*Network, error) {
 	ctx, cancel := context.WithCancel(context.Background())
 
 	dialCtx, stopDial := context.WithTimeout(ctx, 5*time.Second)
@@ -29,7 +29,7 @@ func Connect(url string) (*Network, protocol.ServerMessage, error) {
 
 	if err != nil {
 		cancel()
-		return nil, protocol.ServerMessage{}, err
+		return nil, err
 	}
 
 	conn.SetReadLimit(1024 * 1024)
@@ -40,34 +40,14 @@ func Connect(url string) (*Network, protocol.ServerMessage, error) {
 		cancel: cancel,
 
 		incoming: make(chan protocol.Snapshot, 1),
+		messages: make(chan protocol.ServerMessage, 32),
 		outgoing: make(chan protocol.ClientMessage, 64),
-	}
-
-	var welcome protocol.ServerMessage
-
-	readCtx, stopRead := context.WithTimeout(ctx, 5*time.Second)
-
-	err = wsjson.Read(readCtx, conn, &welcome)
-	stopRead()
-
-	if err != nil {
-		network.Close()
-		return nil, protocol.ServerMessage{}, err
-	}
-
-	if welcome.Type != protocol.TypeWelcome ||
-		welcome.PlayerID == nil ||
-		welcome.World == nil ||
-		welcome.Snapshot == nil {
-		network.Close()
-
-		return nil, protocol.ServerMessage{}, fmt.Errorf("INVALID WELCOME MESSAGE")
 	}
 
 	go network.readLoop()
 	go network.writeLoop()
 
-	return network, welcome, nil
+	return network, nil
 }
 
 func (network *Network) Close() {
@@ -106,7 +86,17 @@ func (network *Network) readLoop() {
 			return
 		}
 
-		if message.Type != protocol.TypeSnapshot || message.Snapshot == nil {
+		if message.Type != protocol.TypeSnapshot {
+			select {
+			case network.messages <- message:
+			case <-network.ctx.Done():
+				return
+			}
+
+			continue
+		}
+
+		if message.Snapshot == nil {
 			continue
 		}
 
@@ -130,7 +120,7 @@ func (network *Network) readLoop() {
 }
 
 func (network *Network) writeLoop() {
-	defer network.cancel()
+	defer network.Close()
 
 	for {
 		select {

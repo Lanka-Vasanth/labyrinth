@@ -8,6 +8,7 @@ import (
 	"github.com/Lanka-Vasanth/labyrinth/internal/protocol"
 	"github.com/Lanka-Vasanth/labyrinth/internal/world/generation"
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 )
 
@@ -25,40 +26,63 @@ type Game struct {
 	Viewport         *ebiten.Image
 
 	Network       *Network
+	Lobby         *protocol.LobbyState
+	NetworkError  string
 	LocalPlayerID int
 
 	lastInput gameplay.MoveInput
 	lastTick  uint64
 }
 
-func NewOnlineGame(url string) (*Game, error) {
-	network, welcome, err := Connect(url)
+func NewOnlineGame(url string, request protocol.ClientMessage) (*Game, error) {
+	network, err := Connect(url)
 	if err != nil {
 		return nil, err
 	}
 
+	if !network.Send(request) {
+		network.Close()
+		return nil, fmt.Errorf("could not send room request")
+	}
+
+	game := newGame(nil)
+
+	game.Network = network
+	game.LocalPlayerID = -1
+
+	return game, nil
+}
+
+func (game *Game) startOnlineMatch(welcome protocol.ServerMessage) error {
+	if welcome.PlayerID == nil ||
+		welcome.World == nil ||
+		welcome.Snapshot == nil {
+		return fmt.Errorf("invalid welcome message")
+	}
+
 	w, err := welcome.World.BuildWorld()
 	if err != nil {
-		network.Close()
-		return nil, err
+		return err
 	}
 
 	state := gameplay.NewState(w)
 	state.Config = welcome.World.Config
 
-	game := newGame(state)
-
-	game.Network = network
+	game.State = state
 	game.LocalPlayerID = *welcome.PlayerID
+
+	game.lastTick = 0
+	game.lastInput = gameplay.MoveInput{}
 
 	game.applySnapshot(*welcome.Snapshot)
 
-	if game.State.PlayerByID(game.LocalPlayerID) == nil {
-		network.Close()
-		return nil, fmt.Errorf("LOCAL PLAYER NOT FOUND")
+	if state.PlayerByID(game.LocalPlayerID) == nil {
+		return fmt.Errorf("local player not found")
 	}
 
-	return game, nil
+	game.NetworkError = ""
+
+	return nil
 }
 
 func NewGame() (*Game, error) {
@@ -178,11 +202,22 @@ func (game *Game) updatePlayer() {
 }
 
 func (game *Game) updateOnline() error {
+	if err := game.processServerMessages(); err != nil {
+		return err
+	}
+
 	select {
 	case <-game.Network.Done():
-		return fmt.Errorf("disconnected from server")
+		if game.NetworkError == "" {
+			game.NetworkError = "disconnected from server"
+		}
 
+		return nil
 	default:
+	}
+
+	if game.State == nil {
+		return game.updateLobby()
 	}
 
 	select {
@@ -254,8 +289,82 @@ func (game *Game) updateOnline() error {
 	return nil
 }
 
+func (game *Game) updateLobby() error {
+	if game.Lobby == nil {
+		return nil
+	}
+
+	if game.LocalPlayerID != game.Lobby.HostID {
+		return nil
+	}
+
+	if len(game.Lobby.Members) < generation.MinPlayers {
+		return nil
+	}
+
+	if inpututil.IsKeyJustPressed(ebiten.KeyEnter) {
+		if !game.Network.Send(protocol.ClientMessage{
+			Type: protocol.TypeStartMatch,
+		}) {
+			return fmt.Errorf("could not send start commadn")
+		}
+
+		game.NetworkError = ""
+	}
+
+	return nil
+}
+
+func (game *Game) handleServerMessage(message protocol.ServerMessage) error {
+	switch message.Type {
+	case protocol.TypeRoomJoined:
+		if message.PlayerID == nil ||
+			message.Lobby == nil {
+			return fmt.Errorf("invalid room joined message")
+		}
+
+		game.LocalPlayerID = *message.PlayerID
+		game.Lobby = message.Lobby
+		game.NetworkError = ""
+
+	case protocol.TypeLobbyState:
+		if message.Lobby == nil {
+			return fmt.Errorf("invalid lobby state")
+		}
+
+		game.Lobby = message.Lobby
+
+	case protocol.TypeWelcome:
+		return game.startOnlineMatch(message)
+
+	case protocol.TypeError:
+		game.NetworkError = message.Error
+	}
+
+	return nil
+}
+
+func (game *Game) processServerMessages() error {
+	for {
+		select {
+		case message := <-game.Network.messages:
+			if err := game.handleServerMessage(message); err != nil {
+				return err
+			}
+
+		default:
+			return nil
+		}
+	}
+}
+
 func (game *Game) Draw(screen *ebiten.Image) {
 	screen.Fill(color.RGBA{18, 16, 15, 255})
+
+	if game.State == nil {
+		game.drawLobby(screen)
+		return
+	}
 
 	if len(game.State.Players) == 0 {
 		return
@@ -296,6 +405,15 @@ func (game *Game) Draw(screen *ebiten.Image) {
 
 	DrawHUD(screen, game.State, player.ID)
 	drawOpticalControls(screen, game.State, player)
+
+	if game.NetworkError != "" {
+		ebitenutil.DebugPrintAt(
+			screen,
+			game.NetworkError,
+			40,
+			40,
+		)
+	}
 }
 
 func (game *Game) Layout(outsideWidth int, outsideHeight int) (int, int) {
@@ -340,4 +458,69 @@ func (game *Game) applySnapshot(snapshot protocol.Snapshot) {
 	}
 
 	state.Players = players
+}
+
+func (game *Game) drawLobby(screen *ebiten.Image) {
+	x := 40
+	y := 40
+
+	drawLine := func(text string) {
+		ebitenutil.DebugPrintAt(screen, text, x, y)
+		y += 24
+	}
+
+	drawLine("LABYRINTH")
+	drawLine("MULTIPLAYER LOBBY")
+	y += 20
+
+	if game.Lobby == nil {
+		drawLine("Connecting to room...")
+	} else {
+		lobby := game.Lobby
+
+		drawLine(fmt.Sprintf("Room code: %s", lobby.Code))
+
+		drawLine(fmt.Sprintf(
+			"Players: %d / %d",
+			len(lobby.Members),
+			lobby.MaxPlayers,
+		))
+
+		y += 20
+
+		for _, member := range lobby.Members {
+			name := member.Username
+
+			if member.ID == lobby.HostID {
+				name += " [HOST]"
+			}
+
+			if member.ID == game.LocalPlayerID {
+				name += " [YOU]"
+			}
+
+			if !member.Connected {
+				name += " [DISCONNECTED]"
+			}
+
+			drawLine(name)
+		}
+
+		y += 20
+
+		if game.LocalPlayerID == lobby.HostID {
+			if len(lobby.Members) >= generation.MinPlayers {
+				drawLine("Press ENTER to start the match")
+			} else {
+				drawLine("Waiting for more players...")
+			}
+		} else {
+			drawLine("Waiting for host to start...")
+		}
+	}
+
+	if game.NetworkError != "" {
+		y += 20
+		drawLine(game.NetworkError)
+	}
 }
