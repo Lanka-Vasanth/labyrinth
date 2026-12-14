@@ -80,5 +80,9 @@ func (world *World) CanPlaceObject(pos Position) bool {
 		return false
 	}
 
+	if world.GroundBatteryAt(pos) != nil {
+		return false
+	}
+
 	return true
 }

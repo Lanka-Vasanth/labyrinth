@@ -78,10 +78,11 @@ func (match *Match) snapshot() protocol.Snapshot {
 			len(match.state.Players),
 		),
 
-		Emitters: slices.Clone(state.World.Emitters),
-		Mirrors:  slices.Clone(state.World.Mirrors),
-		Exit:     state.World.Exit,
-		Markers:  slices.Clone(state.Markers),
+		Emitters:  slices.Clone(state.World.Emitters),
+		Mirrors:   slices.Clone(state.World.Mirrors),
+		Batteries: slices.Clone(state.World.Batteries),
+		Exit:      state.World.Exit,
+		Markers:   slices.Clone(state.Markers),
 
 		Phase:         state.Phase,
 		TimeRemaining: state.TimeRemaining,

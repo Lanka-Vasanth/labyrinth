@@ -715,8 +715,6 @@ func tryPlacePuzzle(w *world.World, rng *rand.Rand) error {
 	)
 
 	for i := range w.Emitters {
-		w.Emitters[i].Active = false
-
 		w.Emitters[i].Direction = beamDirections[rng.Intn(len(beamDirections))]
 	}
 
@@ -766,6 +764,28 @@ func placePuzzle(w *world.World, exitRNG *rand.Rand, puzzleRNG *rand.Rand) error
 	w.Mirrors = nil
 
 	return fmt.Errorf("Could not construct beam puzzle %w", lastErr)
+}
+
+func placeBatteries(w *world.World, rng *rand.Rand) error {
+	candidates := objectiveCandidates(w)
+
+	if len(candidates) < len(w.Spawns) {
+		return fmt.Errorf("not enough battery positions")
+	}
+
+	rng.Shuffle(len(candidates), func(i int, j int) {
+		candidates[i], candidates[j] = candidates[j], candidates[i]
+	})
+
+	for slot := range w.Spawns {
+		w.Batteries = append(w.Batteries, world.Battery{
+			OwnerSlot: slot,
+			Location:  world.BatteryGround,
+			Position:  candidates[slot],
+		})
+	}
+
+	return nil
 }
 
 func routesConflict(a world.WinningRoute, b world.WinningRoute) bool {

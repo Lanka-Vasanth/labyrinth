@@ -2,12 +2,14 @@ package client
 
 import (
 	"fmt"
+	"image/color"
 	"math"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
 
 	"github.com/Lanka-Vasanth/labyrinth/internal/gameplay"
+	"github.com/Lanka-Vasanth/labyrinth/internal/world"
 )
 
 func DrawHUD(
@@ -143,13 +145,14 @@ func drawSidebar(
 
 	y += 16
 
-	drawLabel(screen, "TEAM CHAT", x, y)
-
-	drawLabel(
+	drawItemSlot(
 		screen,
-		"Not connected",
-		x,
-		y+28,
+		state,
+		player,
+		float32(x),
+		float32(y),
+		float32(width),
+		114,
 	)
 
 	teamY := SidebarY + SidebarHeight - 82
@@ -398,6 +401,75 @@ func drawGameResults(
 	)
 }
 
+func drawItemSlot(
+	screen *ebiten.Image,
+	state *gameplay.State,
+	player *gameplay.Player,
+	x, y, width, height float32,
+) {
+	drawPanel(screen, x, y, width, height)
+
+	drawLabel(
+		screen,
+		"ITEM SLOT",
+		int(x)+12,
+		int(y)+12,
+	)
+
+	slotX := x + 12
+	slotY := y + 38
+
+	const slotSize float32 = 64
+
+	vector.StrokeRect(
+		screen,
+		slotX, slotY,
+		slotSize, slotSize,
+		1,
+		color.RGBA{110, 110, 105, 255},
+		false,
+	)
+
+	battery := state.World.BatteryForSlot(player.Slot)
+
+	status := "Empty"
+	hint := "Find your battery"
+
+	if battery != nil {
+		switch battery.Location {
+		case world.BatteryCarried:
+			drawBattery(
+				screen,
+				slotX+slotSize/2,
+				slotY+slotSize/2,
+				slotSize*0.75,
+				spawnColors[player.Slot],
+			)
+
+			status = "Battery"
+			hint = "Find an emitter"
+
+		case world.BatteryInserted:
+			status = "Empty"
+			hint = "Battery inserted"
+		}
+	}
+
+	drawLabel(
+		screen,
+		status,
+		int(slotX+slotSize)+12,
+		int(slotY)+10,
+	)
+
+	drawLabel(
+		screen,
+		hint,
+		int(slotX+slotSize)+12,
+		int(slotY)+32,
+	)
+}
+
 func drawOpticalControls(
 	screen *ebiten.Image,
 	state *gameplay.State,
@@ -413,12 +485,39 @@ func drawOpticalControls(
 	var firstLine string
 	var secondLine string
 
-	switch {
-	case emitter != nil:
-		firstLine = "E - Activate emitter"
+	battery := state.World.BatteryForSlot(player.Slot)
 
-		if emitter.Active {
-			firstLine = "E - Deactivate emitter"
+	switch {
+	case battery != nil &&
+		battery.Location == world.BatteryGround &&
+		math.Hypot(
+			player.X-(float64(battery.Position.X)+0.5),
+			player.Y-(float64(battery.Position.Y)+0.5),
+		) <= state.Config.InteractionRange:
+
+		firstLine = "E - Pick up battery"
+
+	case emitter != nil:
+		battery := state.World.InsertedBatteryAt(
+			emitter.Position,
+		)
+
+		owned := state.World.BatteryForSlot(player.Slot)
+
+		switch {
+		case battery != nil:
+			if battery.OwnerSlot == player.Slot {
+				firstLine = "E - Retrieve battery"
+			} else {
+				firstLine = "Emitter occupied"
+			}
+
+		case owned != nil &&
+			owned.Location == world.BatteryCarried:
+			firstLine = "E - Insert battery"
+
+		default:
+			firstLine = "Battery required"
 		}
 
 		secondLine = "R - Rotate emitter"

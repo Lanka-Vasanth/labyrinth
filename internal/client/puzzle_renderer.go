@@ -40,8 +40,8 @@ func DrawEmitters(screen *ebiten.Image, w *world.World, camera *Camera) {
 
 		clr := emitterOffColor
 
-		if emitter.Active {
-			clr = emitterOnColor
+		if battery := w.InsertedBatteryAt(emitter.Position); battery != nil {
+			clr = spawnColors[battery.OwnerSlot]
 		}
 
 		vector.FillCircle(
@@ -232,5 +232,87 @@ func DrawPuzzleTarget(
 		scale*0.025,
 		color.RGBA{210, 210, 195, 255},
 		false,
+	)
+}
+
+func DrawBatteries(
+	screen *ebiten.Image,
+	w *world.World,
+	camera *Camera,
+) {
+	scale := float32(camera.Scale())
+
+	for _, battery := range w.Batteries {
+		if battery.Location != world.BatteryGround {
+			continue
+		}
+
+		x, y := tileCenter(camera, battery.Position)
+
+		drawBattery(
+			screen,
+			x, y,
+			scale*0.72,
+			spawnColors[battery.OwnerSlot],
+		)
+	}
+}
+
+func drawBattery(
+	screen *ebiten.Image,
+	x, y, size float32,
+	clr color.RGBA,
+) {
+	width := size * 0.48
+	height := size * 0.68
+
+	left := x - width/2
+	top := y - height/2
+
+	vector.FillRect(
+		screen,
+		left, top,
+		width, height,
+		clr,
+		true,
+	)
+
+	vector.FillRect(
+		screen,
+		x-width*0.22,
+		top-size*0.10,
+		width*0.44,
+		size*0.10,
+		clr,
+		true,
+	)
+
+	vector.StrokeRect(
+		screen,
+		left, top,
+		width, height,
+		size*0.035,
+		color.RGBA{25, 28, 32, 255},
+		true,
+	)
+
+	symbolColor := color.RGBA{25, 28, 32, 255}
+
+	vector.StrokeLine(
+		screen,
+		x-width*0.22, y,
+		x+width*0.22, y,
+		size*0.045,
+		symbolColor,
+		true,
+	)
+
+	vector.StrokeLine(
+		screen,
+		x, y-width*0.22,
+		x, y+width*0.22,
+		size*0.045,
+		symbolColor,
+		true,
 	)
 }

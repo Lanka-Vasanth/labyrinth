@@ -47,10 +47,14 @@ func (state *State) Interact(playerID int) bool {
 		return false
 	}
 
-	emitter, mirror := state.PuzzleTarget(player)
-	if emitter != nil {
-		state.toggleEmitter(emitter)
+	if state.pickupBattery(player) {
 		return true
+	}
+
+	emitter, mirror := state.PuzzleTarget(player)
+
+	if emitter != nil {
+		return state.interactEmitter(player, emitter)
 	}
 
 	if mirror != nil {
@@ -62,4 +66,21 @@ func (state *State) Interact(playerID int) bool {
 	}
 
 	return state.retrieveMarker(player)
+}
+
+func (state *State) pickupBattery(player *Player) bool {
+	battery := state.World.BatteryForSlot(player.Slot)
+
+	if battery == nil || battery.Location != world.BatteryGround {
+		return false
+	}
+
+	if distanceToTile(player, battery.Position) > state.Config.InteractionRange {
+		return false
+	}
+
+	battery.Location = world.BatteryCarried
+	battery.Position = world.Position{}
+
+	return true
 }

@@ -47,10 +47,38 @@ func (state *State) PuzzleTarget(player *Player) (*world.Emitter, *world.Mirror)
 	return emitter, mirror
 }
 
-func (state *State) toggleEmitter(emitter *world.Emitter) {
-	emitter.Active = !emitter.Active
+func (state *State) interactEmitter(player *Player, emitter *world.Emitter) bool {
+	battery := state.World.BatteryForSlot(player.Slot)
+
+	if battery == nil {
+		return false
+	}
+
+	inserted := state.World.InsertedBatteryAt(emitter.Position)
+
+	if inserted != nil {
+		if inserted.OwnerSlot != player.Slot {
+			return false
+		}
+
+		inserted.Location = world.BatteryCarried
+		inserted.Position = world.Position{}
+
+		state.refreshBeams()
+
+		return true
+	}
+
+	if battery.Location != world.BatteryCarried {
+		return false
+	}
+
+	battery.Location = world.BatteryInserted
+	battery.Position = emitter.Position
 
 	state.refreshBeams()
+
+	return true
 }
 
 func (state *State) Rotate(playerID int) bool {

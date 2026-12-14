@@ -21,9 +21,10 @@ func NewWorldData(state *gameplay.State) WorldData {
 
 		Spawns: slices.Clone(world.Spawns),
 
-		Emitters: slices.Clone(world.Emitters),
-		Mirrors:  slices.Clone(world.Mirrors),
-		Exit:     world.Exit,
+		Emitters:  slices.Clone(world.Emitters),
+		Mirrors:   slices.Clone(world.Mirrors),
+		Batteries: slices.Clone(world.Batteries),
+		Exit:      world.Exit,
 
 		Config: state.Config,
 	}
@@ -74,6 +75,54 @@ func (data WorldData) BuildWorld() (*world.World, error) {
 		}
 
 		w.Mirrors = append(w.Mirrors, mirror)
+	}
+
+	if len(data.Batteries) != len(w.Spawns) {
+		return nil, fmt.Errorf("invalid battery count")
+	}
+
+	seenSlots := make(map[int]bool)
+
+	for _, battery := range data.Batteries {
+		if battery.OwnerSlot < 0 ||
+			battery.OwnerSlot >= len(w.Spawns) ||
+			seenSlots[battery.OwnerSlot] {
+			return nil, fmt.Errorf(
+				"invalid battery owner: %d",
+				battery.OwnerSlot,
+			)
+		}
+
+		switch battery.Location {
+		case world.BatteryGround:
+			if !w.CanPlaceObject(battery.Position) {
+				return nil, fmt.Errorf(
+					"invalid battery position: %v",
+					battery.Position,
+				)
+			}
+		case world.BatteryCarried:
+
+		case world.BatteryInserted:
+			if _, ok := w.EmitterAt(battery.Position); !ok {
+				return nil, fmt.Errorf(
+					"battery inserted into missing emitter",
+				)
+			}
+
+			if w.InsertedBatteryAt(battery.Position) != nil {
+				return nil, fmt.Errorf(
+					"multiple batteries in emitter",
+				)
+			}
+
+		default:
+			return nil, fmt.Errorf("invalid battery location")
+		}
+
+		seenSlots[battery.OwnerSlot] = true
+
+		w.Batteries = append(w.Batteries, battery)
 	}
 
 	validKinds := world.PropKinds()

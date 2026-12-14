@@ -19,8 +19,9 @@ type World struct {
 	Spawns []Position
 	Exit   Exit
 
-	Emitters []Emitter
-	Mirrors  []Mirror
+	Emitters  []Emitter
+	Mirrors   []Mirror
+	Batteries []Battery
 
 	occupancy []Occupancy
 }

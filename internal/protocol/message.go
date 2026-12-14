@@ -50,9 +50,10 @@ type WorldData struct {
 
 	Spawns []world.Position `json:"spawns"`
 
-	Emitters []world.Emitter `json:"emitters"`
-	Mirrors  []world.Mirror  `json:"mirrors"`
-	Exit     world.Exit      `json:"exit"`
+	Emitters  []world.Emitter `json:"emitters"`
+	Mirrors   []world.Mirror  `json:"mirrors"`
+	Batteries []world.Battery `json:"batteries"`
+	Exit      world.Exit      `json:"exit"`
 
 	Config gameplay.Config `json:"config"`
 }
@@ -70,10 +71,11 @@ type Snapshot struct {
 	Tick    uint64           `json:"tick"`
 	Players []PlayerSnapshot `json:"players"`
 
-	Emitters []world.Emitter   `json:"emitters"`
-	Mirrors  []world.Mirror    `json:"mirrors"`
-	Exit     world.Exit        `json:"exit"`
-	Markers  []gameplay.Marker `json:"markers"`
+	Emitters  []world.Emitter   `json:"emitters"`
+	Mirrors   []world.Mirror    `json:"mirrors"`
+	Batteries []world.Battery   `json:"batteries"`
+	Exit      world.Exit        `json:"exit"`
+	Markers   []gameplay.Marker `json:"markers"`
 
 	Phase         gameplay.Phase `json:"phase"`
 	TimeRemaining time.Duration  `json:"time_remaining"`

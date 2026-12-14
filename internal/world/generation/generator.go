@@ -34,6 +34,7 @@ func Generate(cfg Config) (*world.World, error) {
 	spawnRNG := rand.New(rand.NewSource(cfg.Seed + 4))
 	exitRNG := rand.New(rand.NewSource(cfg.Seed + 5))
 	puzzleRNG := rand.New(rand.NewSource(cfg.Seed + 6))
+	batteryRNG := rand.New(rand.NewSource(cfg.Seed + 7))
 
 	carveLabyrinth(w, rng)
 	if !w.IsConnected() {
@@ -66,6 +67,10 @@ func Generate(cfg Config) (*world.World, error) {
 	}
 
 	fmt.Printf("Puzzle Generation: %s\n", time.Since(puzzleStarted))
+
+	if err := placeBatteries(w, batteryRNG); err != nil {
+		return nil, err
+	}
 
 	placeProps(w, cfg.Props, false, propRNG)
 

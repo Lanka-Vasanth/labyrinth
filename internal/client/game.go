@@ -382,6 +382,8 @@ func (game *Game) Draw(screen *ebiten.Image) {
 
 	DrawEmitters(game.Viewport, game.State.World, game.Camera)
 	DrawMirrors(game.Viewport, game.State.World, game.Camera)
+	DrawBatteries(game.Viewport, game.State.World, game.Camera)
+
 	DrawExit(game.Viewport, game.State.World, game.Camera)
 
 	DrawPuzzleTarget(game.Viewport, game.State, player, game.Camera)
@@ -434,6 +436,7 @@ func (game *Game) applySnapshot(snapshot protocol.Snapshot) {
 
 	state.World.Emitters = snapshot.Emitters
 	state.World.Mirrors = snapshot.Mirrors
+	state.World.Batteries = snapshot.Batteries
 	state.World.Exit = snapshot.Exit
 	state.Markers = snapshot.Markers
 	state.Beams = state.World.TraceActiveEmitters().Segments

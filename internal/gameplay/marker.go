@@ -45,6 +45,10 @@ func (state *State) CanPlaceMarker(pos world.Position) bool {
 		return false
 	}
 
+	if state.World.GroundBatteryAt(pos) != nil {
+		return false
+	}
+
 	for _, marker := range state.Markers {
 		if marker.Position == pos {
 			return false

@@ -16,7 +16,6 @@ type Mirror struct {
 
 type Emitter struct {
 	Position  Position
-	Active    bool
 	Direction Direction
 }
 
@@ -168,7 +167,7 @@ func (world *World) TraceActiveEmitters() TraceResult {
 	var result TraceResult
 
 	for _, emitter := range world.Emitters {
-		if !emitter.Active {
+		if world.InsertedBatteryAt(emitter.Position) == nil {
 			continue
 		}
 
