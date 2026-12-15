@@ -55,6 +55,7 @@ func (world *World) Set(pos Position, tile Tile) {
 
 func (world *World) IsWalkable(pos Position) bool {
 	return world.InBounds(pos) &&
+		pos != world.Exit.Position &&
 		world.At(pos).Walkable() &&
 		world.occupancy[world.Index(pos)] != Solid
 }

@@ -35,6 +35,7 @@ func Generate(cfg Config) (*world.World, error) {
 	exitRNG := rand.New(rand.NewSource(cfg.Seed + 5))
 	puzzleRNG := rand.New(rand.NewSource(cfg.Seed + 6))
 	batteryRNG := rand.New(rand.NewSource(cfg.Seed + 7))
+	decoyRNG := rand.New(rand.NewSource(cfg.Seed + 8))
 
 	puzzleStarted := time.Now()
 
@@ -45,6 +46,9 @@ func Generate(cfg Config) (*world.World, error) {
 
 	placePuzzleRoutes(w, routes)
 	fmt.Printf("Puzzle construction: %s\n", time.Since(puzzleStarted))
+
+	occupied := constructDecoyBranches(w, routes, protected, decoyRNG)
+	constructDecoyEmitters(w, cfg.PlayerCount*2, occupied, decoyRNG)
 
 	carveLabyrinth(w, rng)
 	carveRooms(w, cfg.Rooms, roomRNG)
@@ -59,16 +63,8 @@ func Generate(cfg Config) (*world.World, error) {
 		return nil, err
 	}
 
-	exits := exitCandidates(w, exitRNG)
-
-	if len(exits) == 0 {
-		return nil, fmt.Errorf(
-			"no available exit positions",
-		)
-	}
-
-	w.Exit = world.Exit{
-		Position: exits[0],
+	if err := placeExit(w, protected, exitRNG); err != nil {
+		return nil, err
 	}
 
 	if err := placeBatteries(w, batteryRNG); err != nil {
@@ -90,6 +86,15 @@ func Generate(cfg Config) (*world.World, error) {
 
 	for slot, route := range routes {
 		length := len(route.path) - 1
+		short, preferred, long, longest := straightSectionStats(route.path)
+
+		fmt.Printf(
+			"  Sections: short=%d preferred=%d long=%d longest=%d\n",
+			short,
+			preferred,
+			long,
+			longest,
+		)
 
 		fmt.Printf(
 			"Route %d: emitter=%v switch=%v length=%d mirrors=%d avgStraight=%.1f\n",
@@ -102,13 +107,16 @@ func Generate(cfg Config) (*world.World, error) {
 		)
 	}
 
-	randomizePuzzle(w, puzzleRNG)
+	shared, conflicts := sharedMirrorStats(routes)
 
 	fmt.Printf(
-		"Puzzle: switches=%d emitters=%d mirrors=%d\n",
+		"Puzzle: switches=%d emitters=%d decoyEmitters=%d mirrors=%d shared=%d conflicts=%d\n",
 		len(w.Switches),
 		len(w.Emitters),
+		len(w.Emitters)-len(routes),
 		len(w.Mirrors),
+		shared,
+		conflicts,
 	)
 
 	return w, nil

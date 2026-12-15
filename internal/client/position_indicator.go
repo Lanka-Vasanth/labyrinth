@@ -93,17 +93,15 @@ func DrawPositionIndicator(
 
 	const exitSize float32 = 7
 
-	if state.World.AllSwitchesActive() {
-		vector.FillRect(
-			screen,
-			exitX-exitSize/2,
-			exitY-exitSize/2,
-			exitSize,
-			exitSize,
-			exitColor,
-			false,
-		)
-	}
+	vector.FillRect(
+		screen,
+		exitX-exitSize/2,
+		exitY-exitSize/2,
+		exitSize,
+		exitSize,
+		exitColor,
+		false,
+	)
 
 	playerX, playerY := toCompass(
 		player.X,
