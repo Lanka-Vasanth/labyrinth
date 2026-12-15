@@ -78,8 +78,8 @@ func (data WorldData) BuildWorld() (*world.World, error) {
 		w.Mirrors = append(w.Mirrors, mirror)
 	}
 
-	if len(data.Switches) == 0 {
-		return nil, fmt.Errorf("missing switches")
+	if len(data.Switches) != len(w.Spawns) {
+		return nil, fmt.Errorf("invalid switch count")
 	}
 
 	seenSwitchOwners := make(map[int]bool)

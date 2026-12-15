@@ -38,7 +38,7 @@ func randomPropPosition(w *world.World, def world.PropDef, rng *rand.Rand) (worl
 	}, true
 }
 
-func placePropGroup(w *world.World, kinds []world.PropKind, count int, attempts int, rng *rand.Rand) {
+func placePropGroup(w *world.World, kinds []world.PropKind, count int, attempts int, protected []bool, rng *rand.Rand) {
 	if len(kinds) == 0 {
 		return
 	}
@@ -64,6 +64,10 @@ func placePropGroup(w *world.World, kinds []world.PropKind, count int, attempts 
 			Position: pos,
 		}
 
+		if def.Solid && overlapsProtectedPath(w, prop, protected) {
+			continue
+		}
+
 		if !w.PlaceProp(prop) {
 			continue
 		}
@@ -77,7 +81,7 @@ func placePropGroup(w *world.World, kinds []world.PropKind, count int, attempts 
 	}
 }
 
-func placeProps(w *world.World, cfg PropConfig, solid bool, rng *rand.Rand) {
+func placeProps(w *world.World, cfg PropConfig, solid bool, protected []bool, rng *rand.Rand) {
 	var kinds []world.PropKind
 
 	for _, kind := range world.PropKinds() {
@@ -92,5 +96,25 @@ func placeProps(w *world.World, cfg PropConfig, solid bool, rng *rand.Rand) {
 		count = cfg.SolidCount
 	}
 
-	placePropGroup(w, kinds, count, cfg.Attempts, rng)
+	placePropGroup(w, kinds, count, cfg.Attempts, protected, rng)
+}
+
+func overlapsProtectedPath(w *world.World, prop world.Prop, protected []bool) bool {
+	if len(protected) == 0 {
+		return false
+	}
+
+	footprint := prop.Footprint()
+
+	for y := footprint.Y; y < footprint.Y+footprint.Height; y++ {
+		for x := footprint.X; x < footprint.X+footprint.Width; x++ {
+			pos := world.Position{X: x, Y: y}
+
+			if w.InBounds(pos) && protected[w.Index(pos)] {
+				return true
+			}
+		}
+	}
+
+	return false
 }

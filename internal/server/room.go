@@ -281,9 +281,7 @@ func (room *Room) startMatch(playerID int) {
 		return
 	}
 
-	cfg := generation.DefaultConfig()
-
-	cfg.PlayerCount = len(room.members)
+	cfg := generation.ConfigForPlayers(len(room.members))
 	cfg.Seed = time.Now().UnixNano()
 
 	match, err := NewMatch(cfg)

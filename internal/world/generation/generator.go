@@ -36,43 +36,80 @@ func Generate(cfg Config) (*world.World, error) {
 	puzzleRNG := rand.New(rand.NewSource(cfg.Seed + 6))
 	batteryRNG := rand.New(rand.NewSource(cfg.Seed + 7))
 
+	puzzleStarted := time.Now()
+
+	routes, protected, err := constructPuzzleRoutes(w, cfg.PlayerCount, puzzleRNG)
+	if err != nil {
+		return nil, err
+	}
+
+	placePuzzleRoutes(w, routes)
+	fmt.Printf("Puzzle construction: %s\n", time.Since(puzzleStarted))
+
 	carveLabyrinth(w, rng)
-	if !w.IsConnected() {
-		return nil, fmt.Errorf("disconnected after labyrinth generation")
-	}
-
 	carveRooms(w, cfg.Rooms, roomRNG)
-	if !w.IsConnected() {
-		return nil, fmt.Errorf("disconnected after room generation")
-	}
-
 	carveLoops(w, cfg.Loops, loopRNG)
-	if !w.IsConnected() {
-		return nil, fmt.Errorf("disconnected after loop generation")
-	}
-
-	placeProps(w, cfg.Props, true, propRNG)
+	placeProps(w, cfg.Props, true, protected, propRNG)
 
 	if !w.IsConnected() {
-		return nil, fmt.Errorf("disconnected after prop generation")
+		return nil, fmt.Errorf("disconnected after terrain generation")
 	}
 
 	if err := placeSpawns(w, cfg.PlayerCount, spawnRNG); err != nil {
 		return nil, err
 	}
 
-	puzzleStarted := time.Now()
-	if err := placePuzzle(w, exitRNG, puzzleRNG); err != nil {
-		return nil, err
+	exits := exitCandidates(w, exitRNG)
+
+	if len(exits) == 0 {
+		return nil, fmt.Errorf(
+			"no available exit positions",
+		)
 	}
 
-	fmt.Printf("Puzzle Generation: %s\n", time.Since(puzzleStarted))
+	w.Exit = world.Exit{
+		Position: exits[0],
+	}
 
 	if err := placeBatteries(w, batteryRNG); err != nil {
 		return nil, err
 	}
 
-	placeProps(w, cfg.Props, false, propRNG)
+	placeProps(w, cfg.Props, false, nil, propRNG)
+
+	validationStarted := time.Now()
+
+	if err := validatePuzzleRoutes(w, routes); err != nil {
+		return nil, err
+	}
+
+	fmt.Printf(
+		"Puzzle validation: %s\n",
+		time.Since(validationStarted),
+	)
+
+	for slot, route := range routes {
+		length := len(route.path) - 1
+
+		fmt.Printf(
+			"Route %d: emitter=%v switch=%v length=%d mirrors=%d avgStraight=%.1f\n",
+			slot+1,
+			route.path[0],
+			route.path[len(route.path)-1],
+			length,
+			len(route.mirrors),
+			float64(length)/float64(len(route.mirrors)+1),
+		)
+	}
+
+	randomizePuzzle(w, puzzleRNG)
+
+	fmt.Printf(
+		"Puzzle: switches=%d emitters=%d mirrors=%d\n",
+		len(w.Switches),
+		len(w.Emitters),
+		len(w.Mirrors),
+	)
 
 	return w, nil
 }

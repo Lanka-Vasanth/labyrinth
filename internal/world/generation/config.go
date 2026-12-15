@@ -73,6 +73,44 @@ func DefaultConfig() Config {
 	}
 }
 
+func ConfigForPlayers(playerCount int) Config {
+	cfg := DefaultConfig()
+
+	cfg.PlayerCount = playerCount
+
+	switch playerCount {
+	case 2:
+		cfg.Width = 31
+	case 3:
+		cfg.Width = 37
+	case 4:
+		cfg.Width = 41
+	case 5:
+		cfg.Width = 47
+	case 6:
+		cfg.Width = 51
+	default:
+		return cfg
+	}
+	cfg.Height = cfg.Width
+
+	area := cfg.Width * cfg.Height
+	const baseArea = 41 * 41
+
+	scale := func(value int) int {
+		return (value*area + baseArea/2) / baseArea
+	}
+
+	cfg.Rooms.Count = scale(cfg.Rooms.Count)
+	cfg.Rooms.Attempts = scale(cfg.Rooms.Attempts)
+
+	cfg.Props.SolidCount = scale(cfg.Props.SolidCount)
+	cfg.Props.DecorativeCount = scale(cfg.Props.DecorativeCount)
+	cfg.Props.Attempts = scale(cfg.Props.Attempts)
+
+	return cfg
+}
+
 func (cfg Config) Validate() error {
 	if cfg.PlayerCount < MinPlayers ||
 		cfg.PlayerCount > MaxPlayers {

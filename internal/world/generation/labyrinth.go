@@ -9,6 +9,9 @@ import (
 func carveLabyrinth(w *world.World, rng *rand.Rand) {
 	start := world.Position{X: 1, Y: 1}
 
+	visited := make([]bool, len(w.Tiles))
+
+	visited[w.Index(start)] = true
 	w.Set(start, world.Floor)
 
 	stack := []world.Position{start}
@@ -16,7 +19,8 @@ func carveLabyrinth(w *world.World, rng *rand.Rand) {
 	for len(stack) > 0 {
 		current := stack[len(stack)-1]
 
-		var candidates []world.Position
+		var candidates [4]world.Position
+		count := 0
 
 		for _, dir := range world.CardinalDirections {
 			next := world.Position{
@@ -29,17 +33,20 @@ func carveLabyrinth(w *world.World, rng *rand.Rand) {
 				continue
 			}
 
-			if w.At(next) == world.Wall {
-				candidates = append(candidates, next)
+			if visited[w.Index(next)] {
+				continue
 			}
+
+			candidates[count] = next
+			count++
 		}
 
-		if len(candidates) == 0 {
+		if count == 0 {
 			stack = stack[:len(stack)-1]
 			continue
 		}
 
-		next := candidates[rng.Intn(len(candidates))]
+		next := candidates[rng.Intn(count)]
 
 		between := world.Position{
 			X: (current.X + next.X) / 2,
@@ -48,6 +55,8 @@ func carveLabyrinth(w *world.World, rng *rand.Rand) {
 
 		w.Set(between, world.Floor)
 		w.Set(next, world.Floor)
+
+		visited[w.Index(next)] = true
 
 		stack = append(stack, next)
 	}
