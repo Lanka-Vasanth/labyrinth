@@ -59,27 +59,6 @@ func DrawPositionIndicator(
 			originY + float32(wy)*scale
 	}
 
-	for _, segment := range state.Beams {
-		x1, y1 := toCompass(
-			float64(segment.From.X)+0.5,
-			float64(segment.From.Y)+0.5,
-		)
-
-		x2, y2 := toCompass(
-			float64(segment.To.X)+0.5,
-			float64(segment.To.Y)+0.5,
-		)
-
-		vector.StrokeLine(
-			screen,
-			x1, y1,
-			x2, y2,
-			1.5,
-			beamColor,
-			true,
-		)
-	}
-
 	exitX, exitY := toCompass(
 		float64(state.World.Exit.Position.X)+0.5,
 		float64(state.World.Exit.Position.Y)+0.5,
@@ -102,6 +81,27 @@ func DrawPositionIndicator(
 		exitColor,
 		false,
 	)
+
+	for _, receiver := range state.World.Switches {
+		if !receiver.Active {
+			continue
+		}
+
+		x, y := toCompass(
+			float64(receiver.Position.X)+0.5,
+			float64(receiver.Position.Y)+0.5,
+		)
+
+		clr := spawnColors[receiver.OwnerSlot]
+
+		vector.FillCircle(
+			screen,
+			x, y,
+			3,
+			clr,
+			true,
+		)
+	}
 
 	playerX, playerY := toCompass(
 		player.X,

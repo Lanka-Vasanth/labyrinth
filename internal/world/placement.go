@@ -72,6 +72,10 @@ func (world *World) CanPlaceObject(pos Position) bool {
 		}
 	}
 
+	if world.GroundKeyAt(pos) {
+		return false
+	}
+
 	if _, ok := world.SwitchAt(pos); ok {
 		return false
 	}

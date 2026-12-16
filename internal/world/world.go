@@ -19,6 +19,7 @@ type World struct {
 	Spawns []Position
 	Exit   Exit
 
+	Key       Key
 	Switches  []Switch
 	Emitters  []Emitter
 	Mirrors   []Mirror

@@ -55,17 +55,17 @@ type WorldData struct {
 	Mirrors   []world.Mirror  `json:"mirrors"`
 	Batteries []world.Battery `json:"batteries"`
 	Exit      world.Exit      `json:"exit"`
+	Key       world.Key       `json:"key"`
 
 	Config gameplay.Config `json:"config"`
 }
 
 type PlayerSnapshot struct {
-	ID      int                `json:"id"`
-	Slot    int                `json:"slot"`
-	X       float64            `json:"x"`
-	Y       float64            `json:"y"`
-	Facing  gameplay.Direction `json:"facing"`
-	Escaped bool               `json:"escaped"`
+	ID     int                `json:"id"`
+	Slot   int                `json:"slot"`
+	X      float64            `json:"x"`
+	Y      float64            `json:"y"`
+	Facing gameplay.Direction `json:"facing"`
 }
 
 type Snapshot struct {
@@ -78,6 +78,13 @@ type Snapshot struct {
 	Batteries []world.Battery   `json:"batteries"`
 	Exit      world.Exit        `json:"exit"`
 	Markers   []gameplay.Marker `json:"markers"`
+	Key       world.Key         `json:"key"`
+
+	WinnerSlot     int           `json:"winnerSlot"`
+	SnatchCooldown time.Duration `json:"snatchCooldown"`
+	SnatchSequence uint64        `json:"snatchSequence"`
+	LastSnatchFrom int           `json:"lastSnatchFrom"`
+	LastSnatchTo   int           `json:"lastSnatchTo"`
 
 	Phase         gameplay.Phase `json:"phase"`
 	TimeRemaining time.Duration  `json:"time_remaining"`

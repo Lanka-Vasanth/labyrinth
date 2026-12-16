@@ -26,6 +26,7 @@ func NewWorldData(state *gameplay.State) WorldData {
 		Mirrors:   slices.Clone(world.Mirrors),
 		Batteries: slices.Clone(world.Batteries),
 		Exit:      world.Exit,
+		Key:       world.Key,
 
 		Config: state.Config,
 	}
@@ -171,6 +172,8 @@ func (data WorldData) BuildWorld() (*world.World, error) {
 			)
 		}
 	}
+
+	w.Key = data.Key
 
 	return w, nil
 }

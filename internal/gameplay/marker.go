@@ -37,6 +37,10 @@ func (state *State) CanPlaceMarker(pos world.Position) bool {
 		return false
 	}
 
+	if state.World.GroundKeyAt(pos) {
+		return false
+	}
+
 	if _, ok := state.World.SwitchAt(pos); ok {
 		return false
 	}
@@ -69,7 +73,7 @@ func (state *State) PlaceMarker(playerID int) bool {
 
 	player := state.PlayerByID(playerID)
 
-	if player == nil || player.Escaped {
+	if player == nil {
 		return false
 	}
 
@@ -77,10 +81,7 @@ func (state *State) PlaceMarker(playerID int) bool {
 		return false
 	}
 
-	pos := world.Position{
-		X: int(math.Floor(player.X)),
-		Y: int(math.Floor(player.Y)),
-	}
+	pos := playerTile(player)
 
 	if !state.CanPlaceMarker(pos) {
 		return false

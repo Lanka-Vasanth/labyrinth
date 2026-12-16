@@ -8,15 +8,17 @@ const (
 )
 
 type Config struct {
-	GameDuration     time.Duration
-	InteractionRange float64
-	MarkerLimit      int
+	GameDuration      time.Duration
+	InteractionRange  float64
+	KeySnatchCooldown time.Duration
+	MarkerLimit       int
 }
 
 func DefaultConfig() Config {
 	return Config{
-		GameDuration:     10 * time.Minute,
-		InteractionRange: 1.0,
-		MarkerLimit:      8,
+		GameDuration:      10 * time.Minute,
+		InteractionRange:  1.0,
+		KeySnatchCooldown: time.Second,
+		MarkerLimit:       8,
 	}
 }

@@ -5,9 +5,28 @@ type Switch struct {
 	OwnerSlot int
 	Active    bool
 }
+
 type Exit struct {
 	Position Position
 	Unlocked bool
+}
+
+type KeyLocation uint8
+
+const (
+	KeyUnavailable KeyLocation = iota
+	KeyGround
+	KeyCarried
+)
+
+type Key struct {
+	Location    KeyLocation
+	Position    Position
+	CarrierSlot int
+}
+
+func (world *World) GroundKeyAt(pos Position) bool {
+	return world.Key.Location == KeyGround && world.Key.Position == pos
 }
 
 func (world *World) SwitchAt(pos Position) (int, bool) {

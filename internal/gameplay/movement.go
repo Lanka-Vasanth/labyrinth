@@ -61,7 +61,7 @@ func directionOffset(direction Direction) world.Position {
 }
 
 func movePlayer(w *world.World, player *Player, input MoveInput, dt float64) {
-	if player.Escaped || dt <= 0 {
+	if dt <= 0 {
 		return
 	}
 

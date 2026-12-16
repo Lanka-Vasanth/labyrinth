@@ -198,8 +198,7 @@ func DrawPuzzleTarget(
 	player *gameplay.Player,
 	camera *Camera,
 ) {
-	if player.Escaped ||
-		state.Phase == gameplay.PhaseFinished {
+	if state.Phase != gameplay.PhasePuzzle {
 		return
 	}
 
@@ -367,6 +366,73 @@ func drawBattery(
 		x, y+width*0.22,
 		size*0.045,
 		symbolColor,
+		true,
+	)
+}
+
+var keyColor = color.RGBA{
+	235, 192, 85, 255,
+}
+
+func DrawKey(
+	screen *ebiten.Image,
+	w *world.World,
+	camera *Camera,
+) {
+	if w.Key.Location != world.KeyGround {
+		return
+	}
+
+	x, y := tileCenter(camera, w.Key.Position)
+
+	drawKey(
+		screen,
+		x, y,
+		float32(camera.Scale())*0.85,
+	)
+}
+
+func drawKey(
+	screen *ebiten.Image,
+	x, y, size float32,
+) {
+	radius := size * 0.16
+	stroke := size * 0.075
+
+	vector.StrokeCircle(
+		screen,
+		x-size*0.19,
+		y,
+		radius,
+		stroke,
+		keyColor,
+		true,
+	)
+
+	vector.StrokeLine(
+		screen,
+		x-size*0.03, y,
+		x+size*0.35, y,
+		stroke,
+		keyColor,
+		true,
+	)
+
+	vector.StrokeLine(
+		screen,
+		x+size*0.24, y,
+		x+size*0.24, y+size*0.16,
+		stroke,
+		keyColor,
+		true,
+	)
+
+	vector.StrokeLine(
+		screen,
+		x+size*0.35, y,
+		x+size*0.35, y+size*0.11,
+		stroke,
+		keyColor,
 		true,
 	)
 }

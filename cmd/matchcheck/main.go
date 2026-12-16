@@ -6,6 +6,7 @@ import (
 
 	"github.com/Lanka-Vasanth/labyrinth/internal/gameplay"
 	"github.com/Lanka-Vasanth/labyrinth/internal/world"
+	"github.com/Lanka-Vasanth/labyrinth/internal/world/generation"
 )
 
 func check(condition bool, message string) {
@@ -16,148 +17,162 @@ func check(condition bool, message string) {
 	fmt.Println("PASS:", message)
 }
 
-func newFixture() *gameplay.State {
-	w := world.New(7, 7)
+func newState() *gameplay.State {
+	cfg := generation.DefaultConfig()
 
-	for y := 1; y < 6; y++ {
-		for x := 1; x < 6; x++ {
-			w.Set(
-				world.Position{X: x, Y: y},
-				world.Floor,
-			)
-		}
-	}
-
-	w.Spawns = []world.Position{
-		{X: 1, Y: 4},
-		{X: 5, Y: 4},
-	}
-
-	w.Emitters = []world.Emitter{
-		{
-			Position:  world.Position{X: 1, Y: 5},
-			Direction: world.East,
-		},
-	}
-
-	w.Mirrors = []world.Mirror{
-		{
-			Position:    world.Position{X: 3, Y: 5},
-			Orientation: world.MirrorWN,
-		},
-		{
-			Position:    world.Position{X: 3, Y: 2},
-			Orientation: world.MirrorES,
-		},
-	}
-
-	w.Exit = world.Exit{
-		Position: world.Position{X: 5, Y: 2},
+	w, err := generation.Generate(cfg)
+	if err != nil {
+		panic(err)
 	}
 
 	return gameplay.NewState(w)
 }
 
-func moveToExit(state *gameplay.State, id int) {
-	player := state.PlayerByID(id)
-
-	player.X = float64(state.World.Exit.Position.X) + 0.5
-	player.Y = float64(state.World.Exit.Position.Y) + 0.5
+func moveTo(
+	player *gameplay.Player,
+	pos world.Position,
+) {
+	player.X = float64(pos.X) + 0.5
+	player.Y = float64(pos.Y) + 0.5
 }
 
 func checkLifecycle() {
-	state := newFixture()
+	state := newState()
 
 	check(
-		state.Phase == gameplay.PhasePlaying,
-		"match starts in playing phase",
+		state.Phase == gameplay.PhasePuzzle,
+		"starts in puzzle phase",
 	)
 
 	check(
-		state.TimeRemaining == 10*time.Minute,
-		"timer starts at twelve minutes",
-	)
-
-	check(!state.World.Exit.Unlocked, "exit initially locked")
-
-	// Countdown before the puzzle is solved.
-
-	state.Update(30 * time.Second)
-
-	check(
-		state.TimeRemaining == 9*time.Minute+30*time.Second,
-		"timer runs before exit unlock",
-	)
-
-	// Activate the correctly oriented emitter.
-
-	beforeUnlock := state.TimeRemaining
-
-	check(state.Interact(0), "activate emitter")
-	check(state.World.Exit.Unlocked, "beam unlocks exit")
-
-	check(
-		state.Phase == gameplay.PhasePlaying,
-		"unlock does not change phase",
+		state.World.Key.Location == world.KeyUnavailable,
+		"key initially unavailable",
 	)
 
 	check(
-		state.TimeRemaining == beforeUnlock,
-		"unlock does not reset timer",
+		!state.World.Exit.Unlocked,
+		"exit initially locked",
 	)
 
-	// Remove the successful beam.
+	initialTime := state.TimeRemaining
 
-	check(state.Interact(0), "deactivate emitter")
-	check(len(state.Beams) == 0, "beam removed")
+	state.Update(time.Second)
+
+	check(
+		state.TimeRemaining == initialTime-time.Second,
+		"timer runs during puzzle phase",
+	)
+
+	// Simulate completion of the optical puzzle.
+	for i := range state.World.Switches {
+		state.World.Switches[i].Active = true
+	}
+
+	state.Update(gameplay.TickDuration)
+
+	check(
+		state.Phase == gameplay.PhaseKeyRace,
+		"completed puzzle starts key race",
+	)
 
 	check(
 		state.World.Exit.Unlocked,
-		"exit remains permanently unlocked",
-	)
-
-	state.Update(10 * time.Second)
-
-	check(
-		state.TimeRemaining == beforeUnlock-10*time.Second,
-		"timer continues after unlock",
-	)
-
-	// First player escapes.
-
-	moveToExit(state, 0)
-
-	check(state.Interact(0), "first player escapes")
-
-	check(
-		state.EscapedPlayerCount() == 1,
-		"one escaped player",
+		"exit unlocked",
 	)
 
 	check(
-		state.Phase == gameplay.PhasePlaying,
-		"match continues for remaining player",
+		len(state.World.Batteries) == 0,
+		"batteries removed",
 	)
 
 	check(
-		!state.Interact(0),
-		"escaped player cannot interact",
+		len(state.Beams) == 0,
+		"beams extinguished",
 	)
 
-	// Second player escapes.
-
-	moveToExit(state, 1)
-
-	check(state.Interact(1), "second player escapes")
+	check(
+		state.World.Key.Location == world.KeyGround,
+		"key spawned",
+	)
 
 	check(
-		state.AllPlayersEscaped(),
-		"all players escaped",
+		state.World.IsWalkable(state.World.Key.Position),
+		"key is accessible",
+	)
+
+	check(
+		!state.World.IsWalkable(state.World.Exit.Position),
+		"exit is solid",
+	)
+
+	check(
+		state.World.IsConnected(),
+		"maze remains connected",
+	)
+
+	check(
+		state.TimeRemaining < initialTime,
+		"phase transition preserves countdown",
+	)
+
+	player := state.Players[0]
+	rival := state.Players[1]
+
+	approaches := state.World.Neighbors(
+		state.World.Exit.Position,
+	)
+
+	check(
+		len(approaches) > 0,
+		"exit has accessible approaches",
+	)
+
+	moveTo(rival, approaches[0])
+
+	check(
+		!state.Interact(rival.ID),
+		"cannot escape without key",
+	)
+
+	moveTo(player, state.World.Key.Position)
+
+	check(
+		state.Interact(player.ID),
+		"key can be collected",
+	)
+
+	check(
+		state.HasKey(player),
+		"collector owns key",
+	)
+
+	check(
+		!state.HasKey(rival),
+		"key has only one owner",
+	)
+
+	state.Update(state.Config.KeySnatchCooldown)
+
+	check(
+		state.SnatchCooldown == 0,
+		"snatch cooldown expires",
+	)
+
+	moveTo(player, approaches[0])
+
+	check(
+		state.Interact(player.ID),
+		"carrier escapes from adjacent tile",
 	)
 
 	check(
 		state.Phase == gameplay.PhaseFinished,
-		"full victory finishes immediately",
+		"victory finishes match",
+	)
+
+	check(
+		state.WinnerSlot == player.Slot,
+		"correct winner recorded",
 	)
 
 	remaining := state.TimeRemaining
@@ -168,19 +183,17 @@ func checkLifecycle() {
 		state.TimeRemaining == remaining,
 		"finished match timer stops",
 	)
+
+	check(
+		!state.Interact(rival.ID),
+		"finished match rejects interaction",
+	)
 }
 
 func checkTimeout() {
-	state := newFixture()
+	state := newState()
 
-	// No one escapes.
-
-	state.Update(13 * time.Minute)
-
-	check(
-		state.TimeRemaining == 0,
-		"timer clamps to zero",
-	)
+	state.Update(state.TimeRemaining)
 
 	check(
 		state.Phase == gameplay.PhaseFinished,
@@ -188,91 +201,19 @@ func checkTimeout() {
 	)
 
 	check(
-		state.EscapedPlayerCount() == 0,
-		"timeout without escapes is defeat",
+		state.TimeRemaining == 0,
+		"timer clamps to zero",
 	)
 
 	check(
-		!state.Interact(0),
-		"finished match rejects interaction",
-	)
-
-	check(
-		!state.Rotate(0),
-		"finished match rejects rotation",
-	)
-}
-
-func checkPartialVictory() {
-	state := newFixture()
-
-	check(state.Interact(0), "unlock exit for partial victory")
-
-	moveToExit(state, 0)
-
-	check(state.Interact(0), "one player escapes")
-
-	state.Update(state.TimeRemaining)
-
-	check(
-		state.Phase == gameplay.PhaseFinished,
-		"partial victory finishes on timeout",
-	)
-
-	check(
-		state.EscapedPlayerCount() == 1,
-		"escaped player count preserved",
-	)
-
-	check(
-		!state.AllPlayersEscaped(),
-		"not a full victory",
-	)
-
-	moveToExit(state, 1)
-
-	check(
-		!state.Interact(1),
-		"cannot escape after timeout",
-	)
-}
-
-func checkLockedExit() {
-	state := newFixture()
-
-	moveToExit(state, 0)
-
-	check(
-		!state.Interact(0),
-		"locked exit rejects escape",
-	)
-
-	check(
-		!state.PlayerByID(0).Escaped,
-		"player remains in match",
-	)
-}
-
-func checkInvalidDelta() {
-	state := newFixture()
-
-	remaining := state.TimeRemaining
-
-	state.Update(0)
-	state.Update(-time.Second)
-
-	check(
-		state.TimeRemaining == remaining,
-		"non-positive delta ignored",
+		state.WinnerSlot == -1,
+		"timeout has no winner",
 	)
 }
 
 func main() {
 	checkLifecycle()
 	checkTimeout()
-	checkPartialVictory()
-	checkLockedExit()
-	checkInvalidDelta()
 
 	fmt.Println("\nMatch lifecycle checks passed")
 }

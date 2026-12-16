@@ -35,21 +35,8 @@ func DrawHUD(
 	drawSidebar(screen, state, player)
 
 	if state.Phase == gameplay.PhaseFinished {
-		drawGameResults(screen, state)
+		drawGameResults(screen, state, player)
 	}
-
-	progress := fmt.Sprintf(
-		"SWITCHES: %d / %d",
-		state.World.ActiveSwitchCount(),
-		len(state.World.Switches),
-	)
-
-	drawLabel(
-		screen,
-		progress,
-		UIPadding+12,
-		UIPadding+8,
-	)
 }
 
 func drawPhaseHeader(
@@ -64,26 +51,32 @@ func drawPhaseHeader(
 		HeaderHeight,
 	)
 
-	exitStatus := "LOCKED"
+	var phaseLabel string
+	var objective string
 
-	if state.World.Exit.Unlocked {
-		exitStatus = "UNLOCKED"
+	switch state.Phase {
+	case gameplay.PhasePuzzle:
+		phaseLabel = "PHASE 1 - PUZZLE"
+		objective = "Activate all switches"
+
+	case gameplay.PhaseKeyRace:
+		phaseLabel = "PHASE 2 - KEY RACE"
+		objective = "Escape with the key"
+
+	case gameplay.PhaseFinished:
+		phaseLabel = "MATCH FINISHED"
 	}
 
 	drawLabel(
 		screen,
-		fmt.Sprintf("EXIT: %s", exitStatus),
+		phaseLabel,
 		UIPadding+12,
 		UIPadding+8,
 	)
 
 	drawLabel(
 		screen,
-		fmt.Sprintf(
-			"Players escaped: %d / %d",
-			state.EscapedPlayerCount(),
-			len(state.Players),
-		),
+		objective,
 		UIPadding+12,
 		UIPadding+30,
 	)
@@ -168,46 +161,21 @@ func drawSidebar(
 		114,
 	)
 
-	teamY := SidebarY + SidebarHeight - 82
-	inputY := teamY - 56
-
-	vector.FillRect(
-		screen,
-		float32(x),
-		float32(inputY),
-		float32(width),
-		36,
-		uiInset,
-		false,
-	)
-
-	drawBorder(
-		screen,
-		float32(x),
-		float32(inputY),
-		float32(width),
-		36,
-	)
-
-	drawLabel(
-		screen,
-		"Type a message...",
-		x+10,
-		inputY+10,
-	)
+	y += 134
 
 	drawSeparator(
 		screen,
 		float32(x),
-		float32(teamY-12),
+		float32(y),
 		float32(width),
 	)
 
-	drawTeamPanel(
+	y += 16
+
+	drawSwitchProgress(
 		screen,
 		state,
-		player,
-		x, teamY, width,
+		x, y, width,
 	)
 }
 
@@ -302,63 +270,74 @@ func drawMarkerInventory(
 	}
 }
 
-func drawTeamPanel(
+func drawSwitchProgress(
 	screen *ebiten.Image,
 	state *gameplay.State,
-	localPlayer *gameplay.Player,
 	x, y, width int,
 ) {
-	drawLabel(screen, "TEAM", x, y)
+	switches := state.World.Switches
 
-	count := len(state.Players)
+	drawLabel(
+		screen,
+		"SWITCHES",
+		x, y,
+	)
 
-	if count == 0 {
+	drawLabel(
+		screen,
+		fmt.Sprintf(
+			"%d / %d",
+			state.World.ActiveSwitchCount(),
+			len(switches),
+		),
+		x+width-48,
+		y,
+	)
+
+	if len(switches) == 0 {
 		return
 	}
 
-	spacing := float32(width) /
-		float32(count)
+	const gap = 8
 
-	for i, player := range state.Players {
-		cx := float32(x) +
-			float32(i)*spacing + 10
+	size := float32(min(
+		36,
+		(width-(len(switches)-1)*gap)/len(switches),
+	))
 
-		cy := float32(y + 34)
+	for _, receiver := range switches {
+		sx := float32(x) +
+			float32(receiver.OwnerSlot)*(size+gap)
 
-		clr := spawnColors[player.Slot]
+		sy := float32(y + 26)
 
-		if player.Escaped {
-			clr = uiMuted
-		}
+		clr := spawnColors[receiver.OwnerSlot]
 
-		vector.FillCircle(
+		vector.FillRect(
 			screen,
-			cx, cy,
-			6, clr, true,
+			sx, sy,
+			size, size,
+			uiInset,
+			false,
 		)
 
-		if player.ID == localPlayer.ID {
-			vector.StrokeCircle(
+		if receiver.Active {
+			vector.FillRect(
 				screen,
-				cx, cy,
-				9,
-				1.5,
-				uiBorder,
-				true,
+				sx+4, sy+4,
+				size-8, size-8,
+				clr,
+				false,
 			)
 		}
 
-		label := fmt.Sprintf("%d", player.ID+1)
-
-		if player.Escaped {
-			label += "*"
-		}
-
-		drawLabel(
+		vector.StrokeRect(
 			screen,
-			label,
-			int(cx)+12,
-			int(cy)-7,
+			sx, sy,
+			size, size,
+			2,
+			clr,
+			false,
 		)
 	}
 }
@@ -366,6 +345,7 @@ func drawTeamPanel(
 func drawGameResults(
 	screen *ebiten.Image,
 	state *gameplay.State,
+	player *gameplay.Player,
 ) {
 	const width = 320
 	const height = 130
@@ -376,42 +356,33 @@ func drawGameResults(
 	y := ViewportY +
 		(ViewportHeight-height)/2
 
-	drawPanel(screen, float32(x), float32(y), width, height)
+	drawPanel(
+		screen,
+		float32(x),
+		float32(y),
+		width,
+		height,
+	)
 
-	result := "DEFEAT"
+	var result string
+	var description string
 
 	switch {
-	case state.AllPlayersEscaped():
-		result = "FULL VICTORY"
+	case state.WinnerSlot < 0:
+		result = "TIME EXPIRED"
+		description = "Nobody escaped."
 
-	case state.EscapedPlayerCount() > 0:
-		result = "PARTIAL VICTORY"
+	case state.WinnerSlot == player.Slot:
+		result = "YOU WIN"
+		description = "You escaped with the key."
+
+	default:
+		result = "YOU LOSE"
+		description = "A rival escaped with the key."
 	}
 
-	drawLabel(
-		screen,
-		result,
-		x+20,
-		y+20,
-	)
-
-	drawLabel(
-		screen,
-		fmt.Sprintf(
-			"%d / %d players escaped",
-			state.EscapedPlayerCount(),
-			len(state.Players),
-		),
-		x+20,
-		y+52,
-	)
-
-	drawLabel(
-		screen,
-		"Press F5 to restart",
-		x+20,
-		y+90,
-	)
+	drawLabel(screen, result, x+20, y+20)
+	drawLabel(screen, description, x+20, y+52)
 }
 
 func drawItemSlot(
@@ -443,29 +414,44 @@ func drawItemSlot(
 		false,
 	)
 
-	battery := state.World.BatteryForSlot(player.Slot)
-
 	status := "Empty"
-	hint := "Find your battery"
+	hint := ""
 
-	if battery != nil {
-		switch battery.Location {
-		case world.BatteryCarried:
-			drawBattery(
-				screen,
-				slotX+slotSize/2,
-				slotY+slotSize/2,
-				slotSize*0.75,
-				spawnColors[player.Slot],
-			)
+	if state.Phase == gameplay.PhasePuzzle {
+		hint = "Find your battery"
 
-			status = "Battery"
-			hint = "Find an emitter"
+		battery := state.World.BatteryForSlot(player.Slot)
 
-		case world.BatteryInserted:
-			status = "Empty"
-			hint = "Battery inserted"
+		if battery != nil {
+			switch battery.Location {
+			case world.BatteryCarried:
+				drawBattery(
+					screen,
+					slotX+slotSize/2,
+					slotY+slotSize/2,
+					slotSize*0.75,
+					spawnColors[player.Slot],
+				)
+
+				status = "Battery"
+				hint = "Find an emitter"
+
+			case world.BatteryInserted:
+				hint = "Battery inserted"
+			}
 		}
+	} else if state.HasKey(player) {
+		drawKey(
+			screen,
+			slotX+slotSize/2,
+			slotY+slotSize/2,
+			slotSize*0.75,
+		)
+
+		status = "Key"
+		hint = "Reach the exit"
+	} else if state.Phase == gameplay.PhaseKeyRace {
+		hint = "Find or snatch the key"
 	}
 
 	drawLabel(
@@ -488,8 +474,12 @@ func drawOpticalControls(
 	state *gameplay.State,
 	player *gameplay.Player,
 ) {
-	if player.Escaped ||
-		state.Phase == gameplay.PhaseFinished {
+	if state.Phase == gameplay.PhaseFinished {
+		return
+	}
+
+	if state.Phase == gameplay.PhaseKeyRace {
+		drawKeyControls(screen, state, player)
 		return
 	}
 
@@ -552,4 +542,53 @@ func drawOpticalControls(
 	if secondLine != "" {
 		drawLabel(screen, secondLine, x+8, y+22)
 	}
+}
+
+func drawKeyControls(
+	screen *ebiten.Image,
+	state *gameplay.State,
+	player *gameplay.Player,
+) {
+	near := func(pos world.Position) bool {
+		return math.Hypot(
+			player.X-(float64(pos.X)+0.5),
+			player.Y-(float64(pos.Y)+0.5),
+		) <= state.Config.InteractionRange
+	}
+
+	key := state.World.Key
+
+	var hint string
+
+	switch {
+	case state.HasKey(player):
+		if near(state.World.Exit.Position) {
+			hint = "E - Escape"
+		} else {
+			hint = "Reach the exit"
+		}
+
+	case key.Location == world.KeyGround &&
+		near(key.Position):
+		hint = "E - Pick up key"
+
+	case near(state.World.Exit.Position):
+		hint = "Key required"
+
+	default:
+		hint = "Find or snatch the key"
+	}
+
+	x := ViewportX + 12
+	y := ViewportY + ViewportHeight - 48
+
+	drawPanel(
+		screen,
+		float32(x),
+		float32(y),
+		220,
+		40,
+	)
+
+	drawLabel(screen, hint, x+8, y+12)
 }

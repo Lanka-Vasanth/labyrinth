@@ -17,7 +17,11 @@ func distanceToTile(player *Player, pos world.Position) float64 {
 }
 
 func (state *State) escapePlayer(player *Player) bool {
-	if !state.World.Exit.Unlocked {
+	if state.Phase != PhaseKeyRace {
+		return false
+	}
+
+	if !state.World.Exit.Unlocked || !state.HasKey(player) {
 		return false
 	}
 
@@ -27,11 +31,7 @@ func (state *State) escapePlayer(player *Player) bool {
 		return false
 	}
 
-	player.Escaped = true
-
-	if state.AllPlayersEscaped() {
-		state.finish()
-	}
+	state.finish(player.Slot)
 
 	return true
 }
@@ -43,26 +43,33 @@ func (state *State) Interact(playerID int) bool {
 
 	player := state.PlayerByID(playerID)
 
-	if player == nil || player.Escaped {
+	if player == nil {
 		return false
 	}
 
-	if state.pickupBattery(player) {
-		return true
-	}
+	switch state.Phase {
+	case PhasePuzzle:
+		if !state.World.AllSwitchesActive() {
+			if state.pickupBattery(player) {
+				return true
+			}
 
-	emitter, mirror := state.PuzzleTarget(player)
+			emitter, _ := state.PuzzleTarget(player)
 
-	if emitter != nil {
-		return state.interactEmitter(player, emitter)
-	}
+			if emitter != nil &&
+				state.interactEmitter(player, emitter) {
+				return true
+			}
+		}
 
-	if mirror != nil {
-		return false
-	}
+	case PhaseKeyRace:
+		if state.escapePlayer(player) {
+			return true
+		}
 
-	if state.escapePlayer(player) {
-		return true
+		if state.pickupKey(player) {
+			return true
+		}
 	}
 
 	return state.retrieveMarker(player)

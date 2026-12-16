@@ -59,11 +59,15 @@ func (match *Match) step() {
 		return
 	}
 
+	match.state.BeginMovementTick()
+
 	for _, player := range match.state.Players {
 		input := match.inputs[player.ID]
 
 		match.state.MovePlayer(player.ID, input, gameplay.TickDuration.Seconds())
 	}
+
+	match.state.ResolveKeySnatch()
 }
 
 func (match *Match) snapshot() protocol.Snapshot {
@@ -84,6 +88,13 @@ func (match *Match) snapshot() protocol.Snapshot {
 		Batteries: slices.Clone(state.World.Batteries),
 		Exit:      state.World.Exit,
 		Markers:   slices.Clone(state.Markers),
+		Key:       state.World.Key,
+
+		WinnerSlot:     state.WinnerSlot,
+		SnatchCooldown: state.SnatchCooldown,
+		SnatchSequence: state.SnatchSequence,
+		LastSnatchFrom: state.LastSnatchFrom,
+		LastSnatchTo:   state.LastSnatchTo,
 
 		Phase:         state.Phase,
 		TimeRemaining: state.TimeRemaining,
@@ -93,12 +104,11 @@ func (match *Match) snapshot() protocol.Snapshot {
 		snapshot.Players = append(
 			snapshot.Players,
 			protocol.PlayerSnapshot{
-				ID:      player.ID,
-				Slot:    player.Slot,
-				X:       player.X,
-				Y:       player.Y,
-				Facing:  player.Facing,
-				Escaped: player.Escaped,
+				ID:     player.ID,
+				Slot:   player.Slot,
+				X:      player.X,
+				Y:      player.Y,
+				Facing: player.Facing,
 			},
 		)
 	}

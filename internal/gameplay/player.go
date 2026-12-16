@@ -12,7 +12,7 @@ const (
 )
 
 const (
-	PlayerSpeed  = 2.0
+	PlayerSpeed  = 3.0
 	PlayerRadius = 0.28
 )
 
@@ -25,10 +25,11 @@ type Player struct {
 
 	Facing Direction
 
-	Escaped bool
-
 	moving bool
 	target world.Position
+
+	previousX float64
+	previousY float64
 }
 
 func NewPlayer(id int, spawn world.Position) *Player {

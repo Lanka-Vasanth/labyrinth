@@ -13,6 +13,12 @@ type State struct {
 	Config Config
 	Phase  Phase
 
+	WinnerSlot     int
+	SnatchCooldown time.Duration
+	SnatchSequence uint64
+	LastSnatchFrom int
+	LastSnatchTo   int
+
 	TimeRemaining time.Duration
 	Markers       []Marker
 
@@ -23,11 +29,14 @@ func NewState(w *world.World) *State {
 	config := DefaultConfig()
 
 	state := &State{
-		World:         w,
-		Players:       make([]*Player, 0, len(w.Spawns)),
-		Config:        config,
-		Phase:         PhasePlaying,
-		TimeRemaining: config.GameDuration,
+		World:          w,
+		Players:        make([]*Player, 0, len(w.Spawns)),
+		Config:         config,
+		Phase:          PhasePuzzle,
+		WinnerSlot:     -1,
+		LastSnatchFrom: -1,
+		LastSnatchTo:   -1,
+		TimeRemaining:  config.GameDuration,
 	}
 
 	for i, spawn := range w.Spawns {
@@ -42,24 +51,6 @@ func NewState(w *world.World) *State {
 	return state
 }
 
-func (state *State) EscapedPlayerCount() int {
-	count := 0
-
-	for _, player := range state.Players {
-		if player.Escaped {
-			count++
-		}
-	}
-
-	return count
-}
-
-func (state *State) AllPlayersEscaped() bool {
-	total := len(state.Players)
-
-	return total > 0 && state.EscapedPlayerCount() == total
-}
-
 func (state *State) PlayerByID(id int) *Player {
 	for _, player := range state.Players {
 		if player.ID == id {
@@ -70,17 +61,13 @@ func (state *State) PlayerByID(id int) *Player {
 	return nil
 }
 
-func (state *State) finish() {
+func (state *State) finish(winnerSlot int) {
+	state.WinnerSlot = winnerSlot
 	state.Phase = PhaseFinished
 }
 
 func (state *State) Update(dt time.Duration) {
-	if state.Phase != PhasePlaying || dt <= 0 {
-		return
-	}
-
-	if state.AllPlayersEscaped() {
-		state.finish()
+	if state.Phase == PhaseFinished || dt <= 0 {
 		return
 	}
 
@@ -88,8 +75,31 @@ func (state *State) Update(dt time.Duration) {
 
 	if state.TimeRemaining <= 0 {
 		state.TimeRemaining = 0
-		state.finish()
+		state.finish(-1)
+		return
 	}
+
+	if state.Phase == PhasePuzzle && state.World.AllSwitchesActive() {
+		state.beginKeyRace()
+	}
+
+	if state.SnatchCooldown > 0 {
+		state.SnatchCooldown -= dt
+
+		if state.SnatchCooldown < 0 {
+			state.SnatchCooldown = 0
+		}
+	}
+}
+
+func (state *State) PlayerBySlot(slot int) *Player {
+	for _, player := range state.Players {
+		if player.Slot == slot {
+			return player
+		}
+	}
+
+	return nil
 }
 
 func (state *State) MovePlayer(playerID int, input MoveInput, dt float64) {
@@ -99,9 +109,16 @@ func (state *State) MovePlayer(playerID int, input MoveInput, dt float64) {
 
 	player := state.PlayerByID(playerID)
 
-	if player == nil || player.Escaped {
+	if player == nil {
 		return
 	}
 
 	movePlayer(state.World, player, input, dt)
+}
+
+func (state *State) BeginMovementTick() {
+	for _, player := range state.Players {
+		player.previousX = player.X
+		player.previousY = player.Y
+	}
 }

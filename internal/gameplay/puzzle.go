@@ -82,13 +82,13 @@ func (state *State) interactEmitter(player *Player, emitter *world.Emitter) bool
 }
 
 func (state *State) Rotate(playerID int) bool {
-	if state.Phase == PhaseFinished {
+	if state.Phase != PhasePuzzle || state.World.AllSwitchesActive() {
 		return false
 	}
 
 	player := state.PlayerByID(playerID)
 
-	if player == nil || player.Escaped {
+	if player == nil {
 		return false
 	}
 
@@ -111,6 +111,11 @@ func (state *State) Rotate(playerID int) bool {
 }
 
 func (state *State) refreshBeams() {
+	if state.Phase != PhasePuzzle {
+		state.Beams = nil
+		return
+	}
+
 	trace := state.World.TraceActiveEmitters()
 
 	state.Beams = trace.Segments
@@ -118,14 +123,12 @@ func (state *State) refreshBeams() {
 	for _, hit := range trace.Hits {
 		reciever := &state.World.Switches[hit.SwitchIndex]
 
-		if reciever.OwnerSlot != hit.OwnerSlot {
-			continue
+		if reciever.OwnerSlot == hit.OwnerSlot {
+			reciever.Active = true
 		}
-
-		reciever.Active = true
 	}
 
 	if state.World.AllSwitchesActive() {
-		state.World.Exit.Unlocked = true
+		state.beginKeyRace()
 	}
 }

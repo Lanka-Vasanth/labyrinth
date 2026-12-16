@@ -68,10 +68,6 @@ func DrawWorld(screen *ebiten.Image, w *world.World, camera *Camera) {
 
 func DrawPlayers(screen *ebiten.Image, state *gameplay.State, camera *Camera) {
 	for _, player := range state.Players {
-		if player.Escaped {
-			continue
-		}
-
 		x, y := camera.WorldToScreen(
 			player.X,
 			player.Y,
@@ -116,6 +112,17 @@ func DrawPlayers(screen *ebiten.Image, state *gameplay.State, camera *Camera) {
 			color.White,
 			false,
 		)
+
+		if state.HasKey(player) {
+			vector.StrokeCircle(
+				screen,
+				x, y,
+				radius*1.45,
+				2,
+				keyColor,
+				true,
+			)
+		}
 	}
 }
 

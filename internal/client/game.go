@@ -3,6 +3,7 @@ package client
 import (
 	"fmt"
 	"image/color"
+	"time"
 
 	"github.com/Lanka-Vasanth/labyrinth/internal/gameplay"
 	"github.com/Lanka-Vasanth/labyrinth/internal/protocol"
@@ -10,6 +11,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
+	"github.com/hajimehoshi/ebiten/v2/vector"
 )
 
 const (
@@ -32,6 +34,10 @@ type Game struct {
 
 	lastInput gameplay.MoveInput
 	lastTick  uint64
+
+	lastSnatchSequence uint64
+	snatchFeedback     string
+	snatchFeedbackTime time.Duration
 }
 
 func NewOnlineGame(url string, request protocol.ClientMessage) (*Game, error) {
@@ -69,6 +75,7 @@ func (game *Game) startOnlineMatch(welcome protocol.ServerMessage) error {
 	state.Config = welcome.World.Config
 
 	game.State = state
+	game.resetSnatchFeedback()
 	game.LocalPlayerID = *welcome.PlayerID
 
 	game.lastTick = 0
@@ -121,6 +128,8 @@ func newGame(state *gameplay.State) *Game {
 }
 
 func (game *Game) Update() error {
+	defer game.updateSnatchFeedback(gameplay.TickDuration)
+
 	if game.Network != nil {
 		return game.updateOnline()
 	}
@@ -135,6 +144,13 @@ func (game *Game) Update() error {
 
 		game.State = gameplay.NewState(world)
 		game.LocalPlayerIndex = 0
+	}
+
+	if inpututil.IsKeyJustPressed(ebiten.KeyF6) &&
+		game.State.Phase == gameplay.PhasePuzzle {
+		for i := range game.State.World.Switches {
+			game.State.World.Switches[i].Active = true
+		}
 	}
 
 	if inpututil.IsKeyJustPressed(ebiten.KeyL) {
@@ -196,9 +212,20 @@ func readMoveInput() gameplay.MoveInput {
 }
 
 func (game *Game) updatePlayer() {
-	player := game.State.Players[game.LocalPlayerIndex]
+	state := game.State
+	state.BeginMovementTick()
 
-	game.State.MovePlayer(player.ID, readMoveInput(), gameplay.TickDuration.Seconds())
+	for i, player := range state.Players {
+		input := gameplay.MoveInput{}
+
+		if i == game.LocalPlayerIndex {
+			input = readMoveInput()
+		}
+
+		state.MovePlayer(player.ID, input, gameplay.TickDuration.Seconds())
+	}
+
+	state.ResolveKeySnatch()
 }
 
 func (game *Game) updateOnline() error {
@@ -235,10 +262,6 @@ func (game *Game) updateOnline() error {
 
 	if player == nil {
 		return fmt.Errorf("local player not found")
-	}
-
-	if player.Escaped {
-		return nil
 	}
 
 	input := readMoveInput()
@@ -278,7 +301,8 @@ func (game *Game) updateOnline() error {
 		}
 	}
 
-	if inpututil.IsKeyJustPressed(ebiten.KeyR) {
+	if game.State.Phase == gameplay.PhasePuzzle &&
+		inpututil.IsKeyJustPressed(ebiten.KeyR) {
 		if !game.Network.Send(protocol.ClientMessage{
 			Type: protocol.TypeRotate,
 		}) {
@@ -384,6 +408,7 @@ func (game *Game) Draw(screen *ebiten.Image) {
 	DrawEmitters(game.Viewport, game.State.World, game.Camera)
 	DrawMirrors(game.Viewport, game.State.World, game.Camera)
 	DrawBatteries(game.Viewport, game.State.World, game.Camera)
+	DrawKey(game.Viewport, game.State.World, game.Camera)
 
 	DrawExit(game.Viewport, game.State.World, game.Camera)
 
@@ -407,6 +432,17 @@ func (game *Game) Draw(screen *ebiten.Image) {
 	screen.DrawImage(game.Viewport, options)
 
 	DrawHUD(screen, game.State, player.ID)
+
+	if game.Network == nil &&
+		game.State.Phase == gameplay.PhaseFinished {
+		drawLabel(
+			screen,
+			"F5 - Generate new match",
+			ViewportX+12,
+			ViewportY+12,
+		)
+	}
+
 	drawOpticalControls(screen, game.State, player)
 
 	if game.NetworkError != "" {
@@ -417,6 +453,8 @@ func (game *Game) Draw(screen *ebiten.Image) {
 			40,
 		)
 	}
+
+	game.drawSnatchFeedback(screen)
 }
 
 func (game *Game) Layout(outsideWidth int, outsideHeight int) (int, int) {
@@ -441,7 +479,19 @@ func (game *Game) applySnapshot(snapshot protocol.Snapshot) {
 	state.World.Batteries = snapshot.Batteries
 	state.World.Exit = snapshot.Exit
 	state.Markers = snapshot.Markers
-	state.Beams = state.World.TraceActiveEmitters().Segments
+	state.World.Key = snapshot.Key
+
+	if state.Phase == gameplay.PhasePuzzle {
+		state.Beams = state.World.TraceActiveEmitters().Segments
+	} else {
+		state.Beams = nil
+	}
+
+	state.WinnerSlot = snapshot.WinnerSlot
+	state.SnatchCooldown = snapshot.SnatchCooldown
+	state.SnatchSequence = snapshot.SnatchSequence
+	state.LastSnatchFrom = snapshot.LastSnatchFrom
+	state.LastSnatchTo = snapshot.LastSnatchTo
 
 	players := make([]*gameplay.Player, 0, len(snapshot.Players))
 
@@ -449,12 +499,11 @@ func (game *Game) applySnapshot(snapshot protocol.Snapshot) {
 		players = append(
 			players,
 			&gameplay.Player{
-				ID:      player.ID,
-				Slot:    player.Slot,
-				X:       player.X,
-				Y:       player.Y,
-				Facing:  player.Facing,
-				Escaped: player.Escaped,
+				ID:     player.ID,
+				Slot:   player.Slot,
+				X:      player.X,
+				Y:      player.Y,
+				Facing: player.Facing,
 			},
 		)
 
@@ -529,4 +578,105 @@ func (game *Game) drawLobby(screen *ebiten.Image) {
 		y += 20
 		drawLine(game.NetworkError)
 	}
+}
+
+func (game *Game) updateSnatchFeedback(dt time.Duration) {
+	if game.State == nil {
+		return
+	}
+
+	game.snatchFeedbackTime = max(
+		0,
+		game.snatchFeedbackTime-dt,
+	)
+
+	state := game.State
+
+	if state.SnatchSequence ==
+		game.lastSnatchSequence {
+		return
+	}
+
+	game.lastSnatchSequence = state.SnatchSequence
+
+	if game.LocalPlayerIndex < 0 ||
+		game.LocalPlayerIndex >= len(state.Players) {
+		return
+	}
+
+	player := state.Players[game.LocalPlayerIndex]
+
+	switch player.Slot {
+	case state.LastSnatchTo:
+		game.snatchFeedback = "KEY SNATCHED"
+
+	case state.LastSnatchFrom:
+		game.snatchFeedback = "KEY LOST"
+
+	default:
+		return
+	}
+
+	game.snatchFeedbackTime =
+		900 * time.Millisecond
+}
+
+func (game *Game) resetSnatchFeedback() {
+	game.lastSnatchSequence = 0
+	game.snatchFeedback = ""
+	game.snatchFeedbackTime = 0
+}
+
+func (game *Game) drawSnatchFeedback(
+	screen *ebiten.Image,
+) {
+	if game.snatchFeedbackTime <= 0 ||
+		game.State.Phase != gameplay.PhaseKeyRace {
+		return
+	}
+
+	clr := keyColor
+
+	if game.snatchFeedback == "KEY LOST" {
+		clr = color.RGBA{220, 90, 90, 255}
+	}
+
+	progress := float64(game.snatchFeedbackTime) /
+		float64(900*time.Millisecond)
+
+	clr.A = uint8(
+		255 * max(0.0, min(1.0, progress)),
+	)
+
+	vector.StrokeRect(
+		screen,
+		float32(ViewportX),
+		float32(ViewportY),
+		float32(ViewportWidth),
+		float32(ViewportHeight),
+		4,
+		clr,
+		true,
+	)
+
+	const width = 180
+	const height = 32
+
+	x := ViewportX + (ViewportWidth-width)/2
+	y := ViewportY + 16
+
+	drawPanel(
+		screen,
+		float32(x),
+		float32(y),
+		width,
+		height,
+	)
+
+	drawLabel(
+		screen,
+		game.snatchFeedback,
+		x+12,
+		y+10,
+	)
 }
