@@ -31,15 +31,20 @@ type PropConfig struct {
 	Attempts        int
 }
 
+type PuzzleConfig struct {
+	MirrorPercentage int
+}
+
 type Config struct {
 	Width       int
 	Height      int
 	Seed        int64
 	PlayerCount int
 
-	Rooms RoomConfig
-	Loops LoopConfig
-	Props PropConfig
+	Rooms  RoomConfig
+	Loops  LoopConfig
+	Props  PropConfig
+	Puzzle PuzzleConfig
 }
 
 func DefaultConfig() Config {
@@ -69,6 +74,9 @@ func DefaultConfig() Config {
 			SolidCount:      44,
 			DecorativeCount: 66,
 			Attempts:        1200,
+		},
+		Puzzle: PuzzleConfig{
+			MirrorPercentage: 60,
 		},
 	}
 }
@@ -167,6 +175,13 @@ func (cfg Config) Validate() error {
 
 	if cfg.Props.Attempts < 0 {
 		return fmt.Errorf("prop attempts cannot be negative")
+	}
+
+	if cfg.Puzzle.MirrorPercentage < 0 ||
+		cfg.Puzzle.MirrorPercentage > 100 {
+		return fmt.Errorf(
+			"minimum incorrect mirror percentage must be between 0 and 100",
+		)
 	}
 
 	return nil

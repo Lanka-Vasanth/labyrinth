@@ -379,6 +379,18 @@ func validatePuzzleRoutes(w *world.World, routes []puzzleRoute) error {
 		return fmt.Errorf("incomplete puzzle network")
 	}
 
+	originalOrientations := make([]world.MirrorOrientation, len(w.Mirrors))
+
+	for i, mirror := range w.Mirrors {
+		originalOrientations[i] = mirror.Orientation
+	}
+
+	defer func() {
+		for i, orientation := range originalOrientations {
+			w.Mirrors[i].Orientation = orientation
+		}
+	}()
+
 	for slot, route := range routes {
 		for _, mirror := range route.mirrors {
 			index, ok := w.MirrorAt(mirror.Position)
@@ -579,6 +591,128 @@ func randomizePuzzle(w *world.World, rng *rand.Rand) {
 	for i := range w.Mirrors {
 		w.Mirrors[i].Orientation = world.MirrorOrientation(rng.Intn(4))
 	}
+}
+
+func hasInitialSwitchHit(w *world.World) bool {
+	for _, emitter := range w.Emitters {
+		for _, direction := range beamDirections {
+			trace := w.TraceRay(emitter.Position, direction)
+
+			if trace.SwitchIndex >= 0 {
+				return true
+			}
+		}
+	}
+
+	return false
+}
+
+func hasDirectSwitchHit(w *world.World) bool {
+	for _, emitter := range w.Emitters {
+		for _, direction := range beamDirections {
+			trace := w.TraceRay(
+				emitter.Position,
+				direction,
+			)
+
+			if trace.SwitchIndex < 0 {
+				continue
+			}
+
+			hasMirror := false
+
+			for _, segment := range trace.Segments {
+				if _, ok := w.MirrorAt(segment.To); ok {
+					hasMirror = true
+					break
+				}
+			}
+
+			if !hasMirror {
+				fmt.Printf(
+					"Direct shortcut: emitter=%v switch=%v direction=%v\n",
+					emitter.Position,
+					w.Switches[trace.SwitchIndex].Position,
+					direction,
+				)
+
+				return true
+			}
+		}
+	}
+
+	return false
+}
+
+func scramblePuzzle(w *world.World, routes []puzzleRoute, cfg PuzzleConfig, rng *rand.Rand) error {
+	const maxAttempts = 128
+
+	if hasDirectSwitchHit(w) {
+		return fmt.Errorf(
+			"%w: direct emitter-to-switch connection",
+			errPuzzleScramble,
+		)
+	}
+
+	quotaRejected := 0
+	shortcutRejected := 0
+
+	for attempt := 1; attempt <= maxAttempts; attempt++ {
+		randomizePuzzle(w, rng)
+
+		quotasMet := true
+
+		for _, route := range routes {
+			incorrect := 0
+
+			for _, mirror := range route.mirrors {
+				index, ok := w.MirrorAt(mirror.Position)
+
+				if !ok {
+					return fmt.Errorf("missing mirror at %v", mirror.Position)
+				}
+
+				if w.Mirrors[index].Orientation != mirror.Orientation {
+					incorrect++
+				}
+			}
+
+			required := (len(route.mirrors)*cfg.MirrorPercentage + 99) / 100
+
+			if incorrect < required {
+				quotasMet = false
+				break
+			}
+		}
+
+		if !quotasMet {
+			quotaRejected++
+			continue
+		}
+
+		if hasInitialSwitchHit(w) {
+			shortcutRejected++
+			continue
+		}
+
+		fmt.Printf(
+			"Puzzle scramble: attempts=%d quotaRejected=%d shortcutRejected=%d\n",
+			attempt,
+			quotaRejected,
+			shortcutRejected,
+		)
+
+		return nil
+	}
+
+	return fmt.Errorf(
+		"%w: could not scramble after %d attempts "+
+			"(quotaRejected=%d shortcutRejected=%d)",
+		errPuzzleScramble,
+		maxAttempts,
+		quotaRejected,
+		shortcutRejected,
+	)
 }
 
 func directionBetween(from world.Position, to world.Position) world.Direction {

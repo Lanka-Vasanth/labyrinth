@@ -1,6 +1,7 @@
 package generation
 
 import (
+	"errors"
 	"fmt"
 	"math/rand"
 	"time"
@@ -8,7 +9,9 @@ import (
 	"github.com/Lanka-Vasanth/labyrinth/internal/world"
 )
 
-func Generate(cfg Config) (*world.World, error) {
+var errPuzzleScramble = errors.New("puzzle scrambling failed")
+
+func generateOnce(cfg Config) (*world.World, error) {
 	started := time.Now()
 
 	defer func() {
@@ -36,6 +39,7 @@ func Generate(cfg Config) (*world.World, error) {
 	puzzleRNG := rand.New(rand.NewSource(cfg.Seed + 6))
 	batteryRNG := rand.New(rand.NewSource(cfg.Seed + 7))
 	decoyRNG := rand.New(rand.NewSource(cfg.Seed + 8))
+	scrambleRNG := rand.New(rand.NewSource(cfg.Seed + 9))
 
 	puzzleStarted := time.Now()
 
@@ -84,6 +88,14 @@ func Generate(cfg Config) (*world.World, error) {
 		time.Since(validationStarted),
 	)
 
+	scrambleStarted := time.Now()
+
+	if err := scramblePuzzle(w, routes, cfg.Puzzle, scrambleRNG); err != nil {
+		return nil, err
+	}
+
+	fmt.Printf("Puzzle scrambling: %s\n", time.Since(scrambleStarted))
+
 	for slot, route := range routes {
 		length := len(route.path) - 1
 		short, preferred, long, longest := straightSectionStats(route.path)
@@ -105,7 +117,39 @@ func Generate(cfg Config) (*world.World, error) {
 			len(route.mirrors),
 			float64(length)/float64(len(route.mirrors)+1),
 		)
+
+		incorrect := 0
+
+		for _, mirror := range route.mirrors {
+			index, ok := w.MirrorAt(mirror.Position)
+
+			if ok && w.Mirrors[index].Orientation !=
+				mirror.Orientation {
+				incorrect++
+			}
+		}
+
+		incorrectPercent := 0.0
+
+		if len(route.mirrors) > 0 {
+			incorrectPercent = 100 *
+				float64(incorrect) /
+				float64(len(route.mirrors))
+		}
+
+		fmt.Printf(
+			"  Incorrect mirrors: %d/%d (%.1f%%, minimum=%d%%)\n",
+			incorrect,
+			len(route.mirrors),
+			incorrectPercent,
+			cfg.Puzzle.MirrorPercentage,
+		)
 	}
+
+	fmt.Printf(
+		"Puzzle initial switch hit: %t\n",
+		hasInitialSwitchHit(w),
+	)
 
 	shared, conflicts := sharedMirrorStats(routes)
 
@@ -120,4 +164,61 @@ func Generate(cfg Config) (*world.World, error) {
 	)
 
 	return w, nil
+}
+
+func Generate(cfg Config) (*world.World, error) {
+	const maxAttempts = 16
+	const seedStride int64 = 1_000_003
+
+	var lastErr error
+
+	started := time.Now()
+
+	for attempt := 0; attempt < maxAttempts; attempt++ {
+		attemptConfig := cfg
+
+		attemptConfig.Seed =
+			cfg.Seed + int64(attempt)*seedStride
+
+		w, err := generateOnce(attemptConfig)
+
+		if err == nil {
+			if attempt > 0 {
+				fmt.Printf(
+					"Generation retry succeeded: "+
+						"seed=%d effectiveSeed=%d "+
+						"attempts=%d total=%s\n",
+					cfg.Seed,
+					attemptConfig.Seed,
+					attempt+1,
+					time.Since(started),
+				)
+			}
+
+			return w, nil
+		}
+
+		if !errors.Is(err, errPuzzleScramble) {
+			return nil, err
+		}
+
+		lastErr = err
+
+		fmt.Printf(
+			"Generation layout rejected: "+
+				"seed=%d effectiveSeed=%d "+
+				"attempt=%d reason=%v\n",
+			cfg.Seed,
+			attemptConfig.Seed,
+			attempt+1,
+			err,
+		)
+	}
+
+	return nil, fmt.Errorf(
+		"generation failed for seed %d after %d attempts: %w",
+		cfg.Seed,
+		maxAttempts,
+		lastErr,
+	)
 }
