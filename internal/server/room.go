@@ -435,17 +435,13 @@ func (room *Room) handleCommand(command any) {
 
 		switch command.message.Type {
 		case protocol.TypeInput:
-			room.match.SetInput(
-				command.playerID,
-				command.message.Input,
-			)
+			room.match.SetInput(command.playerID, command.message.Input)
 
-		case protocol.TypeInteract:
-			room.match.Interact(command.playerID)
-		case protocol.TypePlaceMarker:
-			room.match.PlaceMarker(command.playerID)
-		case protocol.TypeRotate:
-			room.match.Rotate(command.playerID)
+		case protocol.TypeInteract,
+			protocol.TypePlaceMarker,
+			protocol.TypeRotate:
+
+			room.match.queueAction(command.playerID, command.message.Type)
 		}
 	}
 }

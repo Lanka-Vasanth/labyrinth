@@ -8,11 +8,18 @@ import (
 	"github.com/Lanka-Vasanth/labyrinth/internal/world/generation"
 )
 
+type matchAction struct {
+	playerID int
+	kind     protocol.MessageType
+}
+
 type Match struct {
 	id     uint64
 	state  *gameplay.State
 	inputs map[int]gameplay.MoveInput
 	tick   uint64
+
+	pendingActions []matchAction
 }
 
 func NewMatch(cfg generation.Config) (*Match, error) {
@@ -35,6 +42,38 @@ func (match *Match) SetInput(playerID int, input gameplay.MoveInput) {
 	match.inputs[playerID] = input
 }
 
+func (match *Match) queueAction(playerID int, kind protocol.MessageType) {
+	if match.state.Phase == gameplay.PhaseFinished {
+		return
+	}
+
+	if match.state.PlayerByID(playerID) == nil {
+		return
+	}
+
+	const maxActionsPerPlayer = 4
+
+	count := 0
+
+	for _, action := range match.pendingActions {
+		if action.playerID == playerID {
+			count++
+		}
+	}
+
+	if count >= maxActionsPerPlayer {
+		return
+	}
+
+	match.pendingActions = append(
+		match.pendingActions,
+		matchAction{
+			playerID: playerID,
+			kind:     kind,
+		},
+	)
+}
+
 func (match *Match) Interact(playerID int) bool {
 	return match.state.Interact(playerID)
 }
@@ -48,11 +87,16 @@ func (match *Match) Rotate(playerID int) bool {
 }
 
 func (match *Match) step() {
+	actions := match.pendingActions
+	match.pendingActions = nil
+
 	if match.state.Phase == gameplay.PhaseFinished {
 		return
 	}
 
 	match.tick++
+
+	phase := match.state.Phase
 
 	match.state.Update(gameplay.TickDuration)
 
@@ -69,6 +113,23 @@ func (match *Match) step() {
 	}
 
 	match.state.ResolveKeySnatch()
+
+	for _, action := range actions {
+		if match.state.Phase != phase {
+			break
+		}
+
+		switch action.kind {
+		case protocol.TypeInteract:
+			match.Interact(action.playerID)
+
+		case protocol.TypePlaceMarker:
+			match.PlaceMarker(action.playerID)
+
+		case protocol.TypeRotate:
+			match.Rotate(action.playerID)
+		}
+	}
 }
 
 func (match *Match) snapshot() protocol.Snapshot {
