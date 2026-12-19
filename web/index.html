@@ -8,6 +8,10 @@
     <title>Labyrinth</title>
 
     <style>
+      * {
+        box-sizing: border-box;
+      }
+
       html,
       body {
         width: 100%;
@@ -19,67 +23,275 @@
         font-family: monospace;
       }
 
-      #loading {
+      #menu {
         position: fixed;
         inset: 0;
         display: flex;
         flex-direction: column;
-        align-items: center;
         justify-content: center;
-        gap: 12px;
-        pointer-events: none;
+        align-items: center;
+        padding: 24px;
+        z-index: 10;
+        background: #141310;
       }
 
-      #loading h1 {
-        margin: 0;
-        font-size: 24px;
+      h1 {
+        margin: 0 0 32px;
+        font-size: 28px;
         letter-spacing: 6px;
       }
 
+      form {
+        width: 100%;
+        max-width: 560px;
+      }
+
+      label {
+        display: block;
+        margin-bottom: 8px;
+        font-size: 12px;
+      }
+
+      input,
+      select,
+      button {
+        width: 100%;
+        min-height: 42px;
+        padding: 10px 12px;
+        border: 1px solid #736a56;
+        border-radius: 0;
+        background: #22211e;
+        color: #c7bda7;
+        font: inherit;
+      }
+
+      input:focus,
+      select:focus,
+      button:focus-visible {
+        outline: 2px solid #c7bda7;
+        outline-offset: 2px;
+      }
+
+      button {
+        cursor: pointer;
+        margin-top: 16px;
+      }
+
+      button:hover {
+        background: #39352c;
+      }
+
+      button:disabled {
+        opacity: 0.5;
+        cursor: wait;
+      }
+
+      .options {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+        margin-top: 20px;
+      }
+
+      .panel {
+        padding: 16px;
+        border: 1px solid #736a56;
+      }
+
+      h2 {
+        font-size: 15px;
+        margin: 0 0 18px;
+      }
+
       #status {
+        margin-top: 20px;
         font-size: 13px;
-        opacity: 0.7;
+        text-align: center;
+      }
+
+      #reload {
+        max-width: 220px;
+      }
+
+      @media (max-width: 480px) {
+        .options {
+          grid-template-columns: 1fr;
+        }
       }
     </style>
   </head>
 
   <body>
-    <div id="loading">
+    <div id="menu">
       <h1>LABYRINTH</h1>
-      <div id="status">Loading game...</div>
+
+      <form id="room-form">
+        <label for="username">Player name</label>
+
+        <input
+          id="username"
+          type="text"
+          maxlength="20"
+          placeholder="Enter your name"
+          autocomplete="off"
+          required
+        />
+
+        <div class="options">
+          <section class="panel">
+            <h2>Create room</h2>
+
+            <label for="players">Player capacity</label>
+
+            <select id="players">
+              <option value="2">2 players</option>
+              <option value="3" selected>3 players</option>
+              <option value="4">4 players</option>
+              <option value="5">5 players</option>
+              <option value="6">6 players</option>
+            </select>
+
+            <button type="submit" value="create">Create room</button>
+          </section>
+
+          <section class="panel">
+            <h2>Join room</h2>
+
+            <label for="room-code">Room code</label>
+
+            <input
+              id="room-code"
+              type="text"
+              maxlength="6"
+              placeholder="ABC123"
+              autocomplete="off"
+            />
+
+            <button type="submit" value="join">Join room</button>
+          </section>
+        </div>
+      </form>
+
+      <div id="status" role="status"></div>
+
+      <button id="reload" type="button" hidden>Return to main menu</button>
     </div>
 
     <script src="wasm_exec.js"></script>
 
     <script>
-      async function start() {
-        const loading = document.getElementById("loading");
-        const status = document.getElementById("status");
+      const menu = document.getElementById("menu");
+      const form = document.getElementById("room-form");
+      const status = document.getElementById("status");
+      const reload = document.getElementById("reload");
+
+      const buttons = form.querySelectorAll("button");
+
+      let starting = false;
+
+      function serverURL() {
+        const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+
+        return `${protocol}//${window.location.host}/ws`;
+      }
+
+      async function startGame(mode) {
+        if (starting) {
+          return;
+        }
+
+        const username = document.getElementById("username").value.trim();
+
+        const roomCode = document
+          .getElementById("room-code")
+          .value.trim()
+          .toUpperCase();
+
+        const players = document.getElementById("players").value;
+
+        if (!username) {
+          status.textContent = "Enter a player name.";
+          return;
+        }
+
+        if (mode === "join" && roomCode.length !== 6) {
+          status.textContent = "Enter a valid room code.";
+          return;
+        }
+
+        starting = true;
+
+        buttons.forEach((button) => {
+          button.disabled = true;
+        });
+
+        status.textContent = "Loading game...";
+
+        let runStarted = false;
 
         try {
           const go = new Go();
 
-          const result = await WebAssembly.instantiateStreaming(
-            fetch("labyrinth.wasm"),
+          go.argv = ["labyrinth", "-server", serverURL(), "-name", username];
+
+          if (mode === "create") {
+            go.argv.push("-players", players);
+          } else {
+            go.argv.push("-room", roomCode);
+          }
+
+          const response = await fetch("labyrinth.wasm", { cache: "no-store" });
+
+          if (!response.ok) {
+            throw new Error("Unable to load game binary");
+          }
+
+          const result = await WebAssembly.instantiate(
+            await response.arrayBuffer(),
             go.importObject,
           );
 
-          loading.style.display = "none";
+          if (document.activeElement) {
+            document.activeElement.blur();
+          }
+
+          menu.style.display = "none";
+          runStarted = true;
 
           await go.run(result.instance);
 
-          loading.style.display = "flex";
-          status.textContent =
-            "Game ended or disconnected. Refresh to reconnect.";
+          status.textContent = "Game closed or connection ended.";
         } catch (error) {
           console.error(error);
 
-          loading.style.display = "flex";
           status.textContent = "Unable to start Labyrinth.";
+        } finally {
+          menu.style.display = "flex";
+
+          if (runStarted) {
+            form.hidden = true;
+            reload.hidden = false;
+          } else {
+            starting = false;
+
+            buttons.forEach((button) => {
+              button.disabled = false;
+            });
+          }
         }
       }
 
-      start();
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+
+        const mode = event.submitter?.value || "create";
+
+        startGame(mode);
+      });
+
+      reload.addEventListener("click", () => {
+        window.location.reload();
+      });
     </script>
   </body>
 </html>
