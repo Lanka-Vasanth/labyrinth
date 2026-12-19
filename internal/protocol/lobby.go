@@ -20,4 +20,5 @@ type LobbyState struct {
 	MaxPlayers int          `json:"max_players"`
 	Status     RoomStatus   `json:"status"`
 	Members    []RoomMember `json:"members"`
+	Notice     string       `json:"notice,omitempty"`
 }

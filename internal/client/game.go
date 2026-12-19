@@ -38,6 +38,7 @@ type Game struct {
 	lastSnatchSequence uint64
 	snatchFeedback     string
 	snatchFeedbackTime time.Duration
+	matchID            uint64
 }
 
 func NewOnlineGame(url string, request protocol.ClientMessage) (*Game, error) {
@@ -78,6 +79,7 @@ func (game *Game) startOnlineMatch(welcome protocol.ServerMessage) error {
 	game.resetSnatchFeedback()
 	game.LocalPlayerID = *welcome.PlayerID
 
+	game.matchID = welcome.Snapshot.MatchID
 	game.lastTick = 0
 	game.lastInput = gameplay.MoveInput{}
 
@@ -93,7 +95,7 @@ func (game *Game) startOnlineMatch(welcome protocol.ServerMessage) error {
 }
 
 func NewGame() (*Game, error) {
-	cfg := generation.DefaultConfig()
+	cfg := generation.ConfigForPlayers(2)
 
 	world, err := generation.Generate(cfg)
 	if err != nil {
@@ -144,6 +146,7 @@ func (game *Game) Update() error {
 
 		game.State = gameplay.NewState(world)
 		game.LocalPlayerIndex = 0
+		game.resetSnatchFeedback()
 	}
 
 	if inpututil.IsKeyJustPressed(ebiten.KeyF6) &&
@@ -161,8 +164,10 @@ func (game *Game) Update() error {
 		count := len(game.State.Players)
 
 		if count > 0 {
-			game.LocalPlayerIndex =
-				(game.LocalPlayerIndex + 1) % count
+			game.LocalPlayerIndex = (game.LocalPlayerIndex + 1) % count
+
+			game.snatchFeedback = ""
+			game.snatchFeedbackTime = 0
 		}
 	}
 
@@ -255,6 +260,18 @@ func (game *Game) updateOnline() error {
 	}
 
 	if game.State.Phase == gameplay.PhaseFinished {
+		if game.Lobby != nil &&
+			game.LocalPlayerID == game.Lobby.HostID &&
+			ebiten.IsFocused() &&
+			inpututil.IsKeyJustPressed(ebiten.KeyEnter) {
+			if !game.Network.Send(protocol.ClientMessage{
+				Type:    protocol.TypeReturnToLobby,
+				MatchID: game.matchID,
+			}) {
+				return fmt.Errorf("could not return to lobby")
+			}
+		}
+
 		return nil
 	}
 
@@ -272,8 +289,9 @@ func (game *Game) updateOnline() error {
 
 	if input != game.lastInput {
 		if !game.Network.Send(protocol.ClientMessage{
-			Type:  protocol.TypeInput,
-			Input: input,
+			Type:    protocol.TypeInput,
+			MatchID: game.matchID,
+			Input:   input,
 		}) {
 			return fmt.Errorf("could not send movement input")
 		}
@@ -287,7 +305,8 @@ func (game *Game) updateOnline() error {
 
 	if inpututil.IsKeyJustPressed(ebiten.KeyE) {
 		if !game.Network.Send(protocol.ClientMessage{
-			Type: protocol.TypeInteract,
+			Type:    protocol.TypeInteract,
+			MatchID: game.matchID,
 		}) {
 			return fmt.Errorf("could not send interaction")
 		}
@@ -295,7 +314,8 @@ func (game *Game) updateOnline() error {
 
 	if inpututil.IsKeyJustPressed(ebiten.KeyQ) {
 		if !game.Network.Send(protocol.ClientMessage{
-			Type: protocol.TypePlaceMarker,
+			Type:    protocol.TypePlaceMarker,
+			MatchID: game.matchID,
 		}) {
 			return fmt.Errorf("could not send marker command")
 		}
@@ -304,7 +324,8 @@ func (game *Game) updateOnline() error {
 	if game.State.Phase == gameplay.PhasePuzzle &&
 		inpututil.IsKeyJustPressed(ebiten.KeyR) {
 		if !game.Network.Send(protocol.ClientMessage{
-			Type: protocol.TypeRotate,
+			Type:    protocol.TypeRotate,
+			MatchID: game.matchID,
 		}) {
 			return fmt.Errorf("could not send rotation command")
 		}
@@ -357,6 +378,17 @@ func (game *Game) handleServerMessage(message protocol.ServerMessage) error {
 		}
 
 		game.Lobby = message.Lobby
+
+		if game.Lobby.Status == protocol.RoomLobby && game.State != nil {
+			game.State = nil
+			game.matchID = 0
+			game.lastTick = 0
+			game.lastInput = gameplay.MoveInput{}
+			game.LocalPlayerIndex = 0
+			game.NetworkError = ""
+
+			game.resetSnatchFeedback()
+		}
 
 	case protocol.TypeWelcome:
 		return game.startOnlineMatch(message)
@@ -443,6 +475,23 @@ func (game *Game) Draw(screen *ebiten.Image) {
 		)
 	}
 
+	if game.Network != nil &&
+		game.State.Phase == gameplay.PhaseFinished &&
+		game.Lobby != nil {
+		hint := "Waiting for host to return to lobby"
+
+		if game.LocalPlayerID == game.Lobby.HostID {
+			hint = "ENTER - Return to lobby"
+		}
+
+		drawLabel(
+			screen,
+			hint,
+			ViewportX+12,
+			ViewportY+12,
+		)
+	}
+
 	drawOpticalControls(screen, game.State, player)
 
 	if game.NetworkError != "" {
@@ -462,7 +511,7 @@ func (game *Game) Layout(outsideWidth int, outsideHeight int) (int, int) {
 }
 
 func (game *Game) applySnapshot(snapshot protocol.Snapshot) {
-	if snapshot.Tick < game.lastTick {
+	if game.State == nil || snapshot.MatchID != game.matchID || snapshot.Tick < game.lastTick {
 		return
 	}
 
@@ -532,6 +581,11 @@ func (game *Game) drawLobby(screen *ebiten.Image) {
 		drawLine("Connecting to room...")
 	} else {
 		lobby := game.Lobby
+
+		if lobby.Notice != "" {
+			drawLine(lobby.Notice)
+			y += 20
+		}
 
 		drawLine(fmt.Sprintf("Room code: %s", lobby.Code))
 

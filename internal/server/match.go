@@ -9,6 +9,7 @@ import (
 )
 
 type Match struct {
+	id     uint64
 	state  *gameplay.State
 	inputs map[int]gameplay.MoveInput
 	tick   uint64
@@ -74,7 +75,8 @@ func (match *Match) snapshot() protocol.Snapshot {
 	state := match.state
 
 	snapshot := protocol.Snapshot{
-		Tick: match.tick,
+		MatchID: match.id,
+		Tick:    match.tick,
 
 		Players: make(
 			[]protocol.PlayerSnapshot,

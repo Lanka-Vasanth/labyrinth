@@ -49,6 +49,7 @@ type Room struct {
 
 	members map[int]*roomMember
 	match   *Match
+	matchID uint64
 
 	commands chan any
 	done     chan struct{}
@@ -128,6 +129,35 @@ func (room *Room) broadcast(message protocol.ServerMessage) {
 
 func (room *Room) broadcastLobby() {
 	state := room.lobbyState()
+
+	room.broadcast(protocol.ServerMessage{
+		Type:  protocol.TypeLobbyState,
+		Lobby: &state,
+	})
+}
+
+func (room *Room) returnToLobby(notice string) {
+	for id, member := range room.members {
+		if !member.connected {
+			delete(room.members, id)
+		}
+	}
+
+	room.match = nil
+	room.status = protocol.RoomLobby
+
+	if _, exists := room.members[room.hostID]; !exists {
+		room.hostID = -1
+
+		ids := room.memberIDs()
+
+		if len(ids) > 0 {
+			room.hostID = ids[0]
+		}
+	}
+
+	state := room.lobbyState()
+	state.Notice = notice
 
 	room.broadcast(protocol.ServerMessage{
 		Type:  protocol.TypeLobbyState,
@@ -234,20 +264,38 @@ func (room *Room) handleLeave(command leaveCommand) {
 	member.connected = false
 	close(member.messages)
 
-	if room.status == protocol.RoomLobby {
-		delete(room.members, command.playerID)
+	if room.match != nil {
+		delete(room.match.inputs, command.playerID)
+	}
 
-		if room.hostID == command.playerID {
-			room.hostID = -1
+	if room.hostID == command.playerID {
+		room.hostID = -1
 
-			ids := room.memberIDs()
-
-			if len(ids) > 0 {
-				room.hostID = ids[0]
+		for _, id := range room.memberIDs() {
+			if room.members[id].connected {
+				room.hostID = id
+				break
 			}
 		}
-	} else if room.match != nil {
-		delete(room.match.inputs, command.playerID)
+	}
+
+	if room.status == protocol.RoomPlaying &&
+		room.match != nil &&
+		room.match.state.Phase == gameplay.PhaseFinished {
+		room.step()
+	}
+
+	switch room.status {
+	case protocol.RoomLobby:
+		delete(room.members, command.playerID)
+
+	case protocol.RoomPlaying:
+		room.returnToLobby(fmt.Sprintf("%s disconnected. Match cancelled", member.username))
+
+		return
+
+	case protocol.RoomResults:
+
 	}
 
 	room.broadcastLobby()
@@ -295,6 +343,9 @@ func (room *Room) startMatch(playerID int) {
 	for i, player := range match.state.Players {
 		player.ID = ids[i]
 	}
+
+	room.matchID++
+	match.id = room.matchID
 
 	room.match = match
 	room.status = protocol.RoomPlaying
@@ -356,7 +407,29 @@ func (room *Room) handleCommand(command any) {
 			return
 		}
 
-		if room.status != protocol.RoomPlaying {
+		if command.message.Type == protocol.TypeReturnToLobby {
+			if room.status != protocol.RoomResults || room.match == nil {
+				return
+			}
+
+			if command.message.MatchID != room.match.id {
+				return
+			}
+
+			if command.playerID != room.hostID {
+				room.sendError(command.playerID, "only the host can return players to the lobby")
+				return
+			}
+
+			room.returnToLobby("")
+			return
+		}
+
+		if room.status != protocol.RoomPlaying || room.match == nil {
+			return
+		}
+
+		if command.message.MatchID != room.match.id {
 			return
 		}
 

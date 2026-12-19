@@ -10,18 +10,19 @@ import (
 type MessageType string
 
 const (
-	TypeWelcome     MessageType = "welcome"
-	TypeInput       MessageType = "input"
-	TypeInteract    MessageType = "interact"
-	TypePlaceMarker MessageType = "place_marker"
-	TypeRotate      MessageType = "rotate"
-	TypeSnapshot    MessageType = "snapshot"
-	TypeCreateRoom  MessageType = "create_room"
-	TypeJoinRoom    MessageType = "join_room"
-	TypeRoomJoined  MessageType = "room_joined"
-	TypeLobbyState  MessageType = "lobby_state"
-	TypeStartMatch  MessageType = "start_match"
-	TypeError       MessageType = "error"
+	TypeWelcome       MessageType = "welcome"
+	TypeInput         MessageType = "input"
+	TypeInteract      MessageType = "interact"
+	TypePlaceMarker   MessageType = "place_marker"
+	TypeRotate        MessageType = "rotate"
+	TypeSnapshot      MessageType = "snapshot"
+	TypeCreateRoom    MessageType = "create_room"
+	TypeJoinRoom      MessageType = "join_room"
+	TypeRoomJoined    MessageType = "room_joined"
+	TypeLobbyState    MessageType = "lobby_state"
+	TypeStartMatch    MessageType = "start_match"
+	TypeReturnToLobby MessageType = "return_to_lobby"
+	TypeError         MessageType = "error"
 )
 
 type ClientMessage struct {
@@ -30,6 +31,7 @@ type ClientMessage struct {
 	Username   string             `json:"username,omitempty"`
 	RoomCode   string             `json:"room_code,omitempty"`
 	MaxPlayers int                `json:"max_players,omitempty"`
+	MatchID    uint64             `json:"match_id,omitempty"`
 }
 type ServerMessage struct {
 	Type     MessageType `json:"type"`
@@ -70,6 +72,7 @@ type PlayerSnapshot struct {
 
 type Snapshot struct {
 	Tick    uint64           `json:"tick"`
+	MatchID uint64           `json:"match_id"`
 	Players []PlayerSnapshot `json:"players"`
 
 	Switches  []world.Switch    `json:"switches"`
