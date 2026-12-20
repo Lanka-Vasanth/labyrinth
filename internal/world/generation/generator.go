@@ -9,9 +9,14 @@ import (
 	"github.com/Lanka-Vasanth/labyrinth/internal/world"
 )
 
+type puzzleDebug struct {
+	effectiveSeed int64
+	routes        []puzzleRoute
+}
+
 var errPuzzleScramble = errors.New("puzzle scrambling failed")
 
-func generateOnce(cfg Config) (*world.World, error) {
+func generateOnce(cfg Config, debug *puzzleDebug) (*world.World, error) {
 	started := time.Now()
 
 	defer func() {
@@ -163,10 +168,19 @@ func generateOnce(cfg Config) (*world.World, error) {
 		conflicts,
 	)
 
+	if debug != nil {
+		debug.effectiveSeed = cfg.Seed
+		debug.routes = routes
+	}
+
 	return w, nil
 }
 
 func Generate(cfg Config) (*world.World, error) {
+	return generate(cfg, nil)
+}
+
+func generate(cfg Config, debug *puzzleDebug) (*world.World, error) {
 	const maxAttempts = 16
 	const seedStride int64 = 1_000_003
 
@@ -180,7 +194,7 @@ func Generate(cfg Config) (*world.World, error) {
 		attemptConfig.Seed =
 			cfg.Seed + int64(attempt)*seedStride
 
-		w, err := generateOnce(attemptConfig)
+		w, err := generateOnce(attemptConfig, debug)
 
 		if err == nil {
 			if attempt > 0 {

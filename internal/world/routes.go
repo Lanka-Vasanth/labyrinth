@@ -11,6 +11,7 @@ type WinningRoute struct {
 	Direction    Direction
 	Segments     []BeamSegment
 	Mirrors      []MirrorSetting
+	Reflections  int
 }
 
 type routeSearch struct {
@@ -21,11 +22,21 @@ type routeSearch struct {
 	assigned     map[int]MirrorOrientation
 	visited      map[rayState]bool
 
-	segments []BeamSegment
-	settings []MirrorSetting
+	segments       []BeamSegment
+	settings       []MirrorSetting
+	reflections    int
+	maxReflections int
 }
 
 func (w *World) EnumerateWinningRoutes() []WinningRoute {
+	return w.enumerateWinningRoutes(-1)
+}
+
+func (w *World) EnumerateWinningRoutesUpTo(maxReflections int) []WinningRoute {
+	return w.enumerateWinningRoutes(maxReflections)
+}
+
+func (w *World) enumerateWinningRoutes(maxReflections int) []WinningRoute {
 	var routes []WinningRoute
 
 	directions := [...]Direction{
@@ -42,12 +53,13 @@ func (w *World) EnumerateWinningRoutes() []WinningRoute {
 			}
 
 			search := routeSearch{
-				world:        w,
-				emitterIndex: index,
-				direction:    direction,
-				routes:       &routes,
-				assigned:     make(map[int]MirrorOrientation),
-				visited:      make(map[rayState]bool),
+				world:          w,
+				emitterIndex:   index,
+				direction:      direction,
+				routes:         &routes,
+				assigned:       make(map[int]MirrorOrientation),
+				visited:        make(map[rayState]bool),
+				maxReflections: maxReflections,
 			}
 
 			search.walk(emitter.Position, direction)
@@ -107,6 +119,15 @@ func (search *routeSearch) walk(current Position, direction Direction) {
 }
 
 func (search *routeSearch) reflect(index int, position Position, incoming Direction) {
+	if search.maxReflections >= 0 && search.reflections >= search.maxReflections {
+		return
+	}
+
+	search.reflections++
+	defer func() {
+		search.reflections--
+	}()
+
 	if orientation, ok := search.assigned[index]; ok {
 		outgoing, reflected := orientation.Reflect(incoming)
 
@@ -158,6 +179,8 @@ func (search *routeSearch) recordRoute(switchIndex int) {
 		Segments: append([]BeamSegment(nil), search.segments...),
 
 		Mirrors: append([]MirrorSetting(nil), search.settings...),
+
+		Reflections: search.reflections,
 	}
 
 	*search.routes = append(*search.routes, route)
