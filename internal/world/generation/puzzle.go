@@ -1222,26 +1222,18 @@ func mirrorsForPath(path []world.Position) []world.Mirror {
 	return mirrors
 }
 
-func placeBatteries(w *world.World, rng *rand.Rand) error {
-	candidates := objectiveCandidates(w)
-
-	if len(candidates) < len(w.Spawns) {
-		return fmt.Errorf("not enough battery positions")
-	}
-
-	rng.Shuffle(len(candidates), func(i int, j int) {
-		candidates[i], candidates[j] = candidates[j], candidates[i]
-	})
+func initializeBatteries(w *world.World) {
+	w.Batteries = make([]world.Battery, 0, len(w.Spawns))
 
 	for slot := range w.Spawns {
-		w.Batteries = append(w.Batteries, world.Battery{
-			OwnerSlot: slot,
-			Location:  world.BatteryGround,
-			Position:  candidates[slot],
-		})
+		w.Batteries = append(
+			w.Batteries,
+			world.Battery{
+				OwnerSlot: slot,
+				Location:  world.BatteryCarried,
+			},
+		)
 	}
-
-	return nil
 }
 
 func routesConflict(a world.WinningRoute, b world.WinningRoute) bool {

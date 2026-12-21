@@ -418,7 +418,7 @@ func drawItemSlot(
 	hint := ""
 
 	if state.Phase == gameplay.PhasePuzzle {
-		hint = "Find your battery"
+		hint = "Battery unavailable"
 
 		battery := state.World.BatteryForSlot(player.Slot)
 
@@ -488,18 +488,7 @@ func drawOpticalControls(
 	var firstLine string
 	var secondLine string
 
-	battery := state.World.BatteryForSlot(player.Slot)
-
 	switch {
-	case battery != nil &&
-		battery.Location == world.BatteryGround &&
-		math.Hypot(
-			player.X-(float64(battery.Position.X)+0.5),
-			player.Y-(float64(battery.Position.Y)+0.5),
-		) <= state.Config.InteractionRange:
-
-		firstLine = "E - Pick up battery"
-
 	case emitter != nil:
 		battery := state.World.InsertedBatteryAt(
 			emitter.Position,

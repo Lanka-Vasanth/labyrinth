@@ -45,7 +45,6 @@ func generateOnce(cfg Config, debug *puzzleDebug) (*world.World, error) {
 	spawnRNG := rand.New(rand.NewSource(cfg.Seed + 4))
 	exitRNG := rand.New(rand.NewSource(cfg.Seed + 5))
 	puzzleRNG := rand.New(rand.NewSource(cfg.Seed + 6))
-	batteryRNG := rand.New(rand.NewSource(cfg.Seed + 7))
 	decoyRNG := rand.New(rand.NewSource(cfg.Seed + 8))
 	scrambleRNG := rand.New(rand.NewSource(cfg.Seed + 9))
 
@@ -91,9 +90,7 @@ func generateOnce(cfg Config, debug *puzzleDebug) (*world.World, error) {
 		return nil, err
 	}
 
-	if err := placeBatteries(w, batteryRNG); err != nil {
-		return nil, err
-	}
+	initializeBatteries(w)
 
 	placeProps(w, cfg.Props, false, nil, propRNG)
 

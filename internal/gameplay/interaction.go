@@ -50,10 +50,6 @@ func (state *State) Interact(playerID int) bool {
 	switch state.Phase {
 	case PhasePuzzle:
 		if !state.World.AllSwitchesActive() {
-			if state.pickupBattery(player) {
-				return true
-			}
-
 			emitter, _ := state.PuzzleTarget(player)
 
 			if emitter != nil &&
@@ -73,21 +69,4 @@ func (state *State) Interact(playerID int) bool {
 	}
 
 	return state.retrieveMarker(player)
-}
-
-func (state *State) pickupBattery(player *Player) bool {
-	battery := state.World.BatteryForSlot(player.Slot)
-
-	if battery == nil || battery.Location != world.BatteryGround {
-		return false
-	}
-
-	if distanceToTile(player, battery.Position) > state.Config.InteractionRange {
-		return false
-	}
-
-	battery.Location = world.BatteryCarried
-	battery.Position = world.Position{}
-
-	return true
 }
