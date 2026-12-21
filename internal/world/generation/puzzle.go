@@ -78,6 +78,24 @@ func buildBeamPath(
 	targetLength int,
 	rng *rand.Rand,
 ) []world.Position {
+	return buildBeamPathWithDirection(
+		w,
+		start,
+		reserved,
+		targetLength,
+		nil,
+		rng,
+	)
+}
+
+func buildBeamPathWithDirection(
+	w *world.World,
+	start world.Position,
+	reserved []bool,
+	targetLength int,
+	initialDirection *world.Direction,
+	rng *rand.Rand,
+) []world.Position {
 	visited := make([]bool, len(w.Tiles))
 
 	path := []world.Position{start}
@@ -121,6 +139,12 @@ func buildBeamPath(
 		advanced := false
 
 		for _, direction := range directions {
+			if len(path) == 1 &&
+				initialDirection != nil &&
+				direction != *initialDirection {
+				continue
+			}
+
 			offset := direction.Offset()
 
 			between := current.Add(offset)
@@ -619,58 +643,246 @@ func placeExit(w *world.World, protected []bool, rng *rand.Rand) error {
 	return fmt.Errorf("no suitable solid exit position")
 }
 
+func alternativeLeadsToMirror(
+	w *world.World,
+	anchor world.Position,
+	direction world.Direction,
+) bool {
+	current := anchor
+
+	for {
+		next := current.Add(direction.Offset())
+
+		if !w.IsWalkable(next) {
+			return false
+		}
+
+		if _, ok := w.SwitchAt(next); ok {
+			return false
+		}
+
+		if _, ok := w.EmitterAt(next); ok {
+			return false
+		}
+
+		if _, ok := w.MirrorAt(next); ok {
+			for _, orientation := range [...]world.MirrorOrientation{
+				world.MirrorNE,
+				world.MirrorES,
+				world.MirrorSW,
+				world.MirrorWN,
+			} {
+
+				outgoing, reflected := orientation.Reflect(direction)
+
+				if reflected &&
+					w.IsWalkable(
+						next.Add(outgoing.Offset()),
+					) {
+					return true
+				}
+			}
+
+			return false
+		}
+
+		current = next
+	}
+}
+
+func countAmbiguousMirrors(
+	w *world.World,
+	route puzzleRoute,
+) int {
+	count := 0
+
+	for i := 1; i < len(route.path)-1; i++ {
+		incoming := directionBetween(
+			route.path[i-1],
+			route.path[i],
+		)
+
+		outgoing := directionBetween(
+			route.path[i],
+			route.path[i+1],
+		)
+
+		if incoming == outgoing {
+			continue
+		}
+
+		alternative := outgoing.Opposite()
+
+		if alternativeLeadsToMirror(
+			w,
+			route.path[i],
+			alternative,
+		) {
+			count++
+		}
+	}
+
+	return count
+}
+
 func constructDecoyBranches(
 	w *world.World,
 	routes []puzzleRoute,
 	protected []bool,
+	cfg PuzzleConfig,
 	rng *rand.Rand,
 ) []bool {
+	const attemptsPerMirror = 6
+
 	occupied := append([]bool(nil), protected...)
 
-	for _, route := range routes {
-		mirrors := append([]world.Mirror(nil), route.mirrors...)
+	placed := 0
+	opticalRejected := 0
 
-		rng.Shuffle(len(mirrors), func(i, j int) {
-			mirrors[i], mirrors[j] = mirrors[j], mirrors[i]
+	for slot, route := range routes {
+		required :=
+			(len(route.mirrors)*
+				cfg.FalseMirrorPercentage + 99) / 100
+
+		var anchors []int
+
+		// Collect the turn positions of the intended route.
+		for i := 1; i < len(route.path)-1; i++ {
+			incoming := directionBetween(
+				route.path[i-1],
+				route.path[i],
+			)
+
+			outgoing := directionBetween(
+				route.path[i],
+				route.path[i+1],
+			)
+
+			if incoming != outgoing {
+				anchors = append(anchors, i)
+			}
+		}
+
+		rng.Shuffle(len(anchors), func(i, j int) {
+			anchors[i], anchors[j] =
+				anchors[j], anchors[i]
 		})
 
-		placed := 0
-
-		for _, anchor := range mirrors {
-			if placed >= 5 {
+		for _, index := range anchors {
+			if countAmbiguousMirrors(w, route) >= required {
 				break
 			}
 
-			targetLength := 12 + rng.Intn(7)*2
+			anchor := route.path[index]
 
-			path := buildBeamPath(
-				w,
-				anchor.Position,
-				occupied,
-				targetLength,
-				rng,
+			outgoing := directionBetween(
+				anchor,
+				route.path[index+1],
 			)
 
-			if len(path)-1 < 8 {
+			alternative := outgoing.Opposite()
+
+			// Do not create an unnecessary decoy branch.
+			if alternativeLeadsToMirror(
+				w,
+				anchor,
+				alternative,
+			) {
 				continue
 			}
 
-			branchMirrors := mirrorsForPath(path)
+			for attempt := 0; attempt < attemptsPerMirror; attempt++ {
 
-			if len(branchMirrors) < 2 {
-				continue
+				// Shorter, deliberately placed decoy paths.
+				targetLength := 6 + rng.Intn(4)*2
+
+				path := buildBeamPathWithDirection(
+					w,
+					anchor,
+					occupied,
+					targetLength,
+					&alternative,
+					rng,
+				)
+
+				if len(path)-1 < 4 {
+					continue
+				}
+
+				mirrors := mirrorsForPath(path)
+
+				if len(mirrors) < 1 {
+					continue
+				}
+
+				// Temporarily introduce the decoy branch.
+				oldMirrorCount := len(w.Mirrors)
+
+				oldTiles := make(
+					[]world.Tile,
+					len(path)-1,
+				)
+
+				for i, pos := range path[1:] {
+					oldTiles[i] = w.At(pos)
+					w.Set(pos, world.Floor)
+				}
+
+				w.Mirrors = append(
+					w.Mirrors,
+					mirrors...,
+				)
+
+				// Reject branches introducing short solutions.
+				_, shortcut := w.FindWinningRouteUpTo(
+					cfg.MinSolutionReflections - 1,
+				)
+
+				useful := alternativeLeadsToMirror(
+					w,
+					anchor,
+					alternative,
+				)
+
+				if shortcut || !useful {
+					w.Mirrors = w.Mirrors[:oldMirrorCount]
+
+					for i, pos := range path[1:] {
+						w.Set(pos, oldTiles[i])
+					}
+
+					if shortcut {
+						opticalRejected++
+					}
+
+					continue
+				}
+
+				// Commit the useful, optically valid branch.
+				for _, pos := range path[1:] {
+					occupied[w.Index(pos)] = true
+				}
+
+				placed++
+				break
 			}
-
-			for _, pos := range path {
-				occupied[w.Index(pos)] = true
-				w.Set(pos, world.Floor)
-			}
-
-			w.Mirrors = append(w.Mirrors, branchMirrors...)
-
-			placed++
 		}
+
+		fmt.Printf(
+			"Route %d ambiguity construction: "+
+				"ambiguous=%d/%d target=%d\n",
+			slot+1,
+			countAmbiguousMirrors(w, route),
+			len(route.mirrors),
+			required,
+		)
 	}
+
+	fmt.Printf(
+		"Decoy branches: placed=%d opticalRejected=%d\n",
+		placed,
+		opticalRejected,
+	)
 
 	return occupied
 }

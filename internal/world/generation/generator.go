@@ -62,7 +62,7 @@ func generateOnce(cfg Config, debug *puzzleDebug) (*world.World, error) {
 		return nil, fmt.Errorf("intended network: %w", err)
 	}
 
-	occupied := constructDecoyBranches(w, routes, protected, decoyRNG)
+	occupied := constructDecoyBranches(w, routes, protected, cfg.Puzzle, decoyRNG)
 	constructDecoyEmitters(w, cfg.PlayerCount*2, occupied, decoyRNG)
 
 	if err := validateMinimumReflections(w, cfg.Puzzle); err != nil {
@@ -77,7 +77,7 @@ func generateOnce(cfg Config, debug *puzzleDebug) (*world.World, error) {
 		return nil, fmt.Errorf("terrain network: %w", err)
 	}
 
-	placeProps(w, cfg.Props, true, protected, propRNG)
+	placeProps(w, cfg.Props, true, occupied, propRNG)
 
 	if !w.IsConnected() {
 		return nil, fmt.Errorf("disconnected after terrain generation")
@@ -87,7 +87,7 @@ func generateOnce(cfg Config, debug *puzzleDebug) (*world.World, error) {
 		return nil, err
 	}
 
-	if err := placeExit(w, protected, exitRNG); err != nil {
+	if err := placeExit(w, occupied, exitRNG); err != nil {
 		return nil, err
 	}
 
@@ -175,6 +175,25 @@ func generateOnce(cfg Config, debug *puzzleDebug) (*world.World, error) {
 			len(route.mirrors),
 			incorrectPercent,
 			cfg.Puzzle.MirrorPercentage,
+		)
+
+		ambiguous := countAmbiguousMirrors(w, route)
+
+		ambiguousPercentage := 0.0
+
+		if len(route.mirrors) > 0 {
+			ambiguousPercentage =
+				100 * float64(ambiguous) /
+					float64(len(route.mirrors))
+		}
+
+		fmt.Printf(
+			"  Ambiguous mirrors: %d/%d "+
+				"(%.1f%%, target=%d%%)\n",
+			ambiguous,
+			len(route.mirrors),
+			ambiguousPercentage,
+			cfg.Puzzle.FalseMirrorPercentage,
 		)
 	}
 

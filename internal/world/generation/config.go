@@ -34,6 +34,7 @@ type PropConfig struct {
 type PuzzleConfig struct {
 	MirrorPercentage       int
 	MinSolutionReflections int
+	FalseMirrorPercentage  int
 }
 
 type Config struct {
@@ -79,6 +80,7 @@ func DefaultConfig() Config {
 		Puzzle: PuzzleConfig{
 			MirrorPercentage:       100,
 			MinSolutionReflections: 15,
+			FalseMirrorPercentage:  40,
 		},
 	}
 }
@@ -90,15 +92,15 @@ func ConfigForPlayers(playerCount int) Config {
 
 	switch playerCount {
 	case 2:
-		cfg.Width = 37
-	case 3:
 		cfg.Width = 43
+	case 3:
+		cfg.Width = 45
 	case 4:
 		cfg.Width = 47
 	case 5:
-		cfg.Width = 53
+		cfg.Width = 49
 	case 6:
-		cfg.Width = 59
+		cfg.Width = 51
 	default:
 		return cfg
 	}
@@ -188,6 +190,10 @@ func (cfg Config) Validate() error {
 
 	if cfg.Puzzle.MinSolutionReflections < 1 {
 		return fmt.Errorf("minimum solution reflections must be at least 1")
+	}
+
+	if cfg.Puzzle.FalseMirrorPercentage < 0 || cfg.Puzzle.FalseMirrorPercentage > 100 {
+		return fmt.Errorf("ambiguous mirror percentage must be between 0 and 100")
 	}
 
 	return nil
