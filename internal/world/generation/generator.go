@@ -58,13 +58,25 @@ func generateOnce(cfg Config, debug *puzzleDebug) (*world.World, error) {
 
 	placePuzzleRoutes(w, routes)
 	fmt.Printf("Puzzle construction: %s\n", time.Since(puzzleStarted))
+	if err := validateMinimumReflections(w, cfg.Puzzle); err != nil {
+		return nil, fmt.Errorf("intended network: %w", err)
+	}
 
 	occupied := constructDecoyBranches(w, routes, protected, decoyRNG)
 	constructDecoyEmitters(w, cfg.PlayerCount*2, occupied, decoyRNG)
 
+	if err := validateMinimumReflections(w, cfg.Puzzle); err != nil {
+		return nil, fmt.Errorf("decoy network: %w", err)
+	}
+
 	carveLabyrinth(w, rng)
 	carveRooms(w, cfg.Rooms, roomRNG)
 	carveLoops(w, cfg.Loops, loopRNG)
+
+	if err := repairOpticalShortcuts(w, occupied, cfg.Puzzle); err != nil {
+		return nil, fmt.Errorf("terrain network: %w", err)
+	}
+
 	placeProps(w, cfg.Props, true, protected, propRNG)
 
 	if !w.IsConnected() {

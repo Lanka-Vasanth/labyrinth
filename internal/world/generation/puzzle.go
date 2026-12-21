@@ -3,6 +3,7 @@ package generation
 import (
 	"fmt"
 	"math/rand"
+	"time"
 
 	"github.com/Lanka-Vasanth/labyrinth/internal/world"
 )
@@ -464,6 +465,83 @@ func validateMinimumReflections(w *world.World, cfg PuzzleConfig) error {
 	)
 }
 
+func repairOpticalShortcuts(w *world.World, occupied []bool, cfg PuzzleConfig) error {
+	const maxRepairs = 32
+
+	started := time.Now()
+
+	limit := cfg.MinSolutionReflections - 1
+
+	repairs := 0
+
+	for {
+		shortcut, found := w.FindWinningRouteUpTo(limit)
+
+		if !found {
+			fmt.Printf("Optical repair: repaired=%d duration=%s\n", repairs, time.Since(started))
+			return nil
+		}
+
+		if repairs >= maxRepairs {
+			return fmt.Errorf("%w: optical repair limit reached (%d)", errPuzzleLayout, repairs)
+		}
+
+		emitter := w.Emitters[shortcut.EmitterIndex]
+		receiver := w.Switches[shortcut.SwitchIndex]
+
+		repaired := false
+
+		for _, segment := range shortcut.Segments {
+			pos := segment.To
+
+			if !w.IsWalkable(pos) {
+				continue
+			}
+
+			if occupied[w.Index(pos)] {
+				continue
+			}
+
+			original := w.At(pos)
+
+			w.Set(pos, world.Wall)
+
+			if !w.IsConnected() {
+				w.Set(pos, original)
+				continue
+			}
+
+			repairs++
+			repaired = true
+
+			fmt.Printf(
+				"  Optical shortcut repaired: "+
+					"emitter=%v switch=%v "+
+					"reflections=%d blocker=%v\n",
+				emitter.Position,
+				receiver.Position,
+				shortcut.Reflections,
+				pos,
+			)
+
+			break
+		}
+
+		if !repaired {
+			return fmt.Errorf(
+				"%w: unrepairable optical shortcut "+
+					"emitter=%v switch=%v "+
+					"reflections=%d repairs=%d",
+				errPuzzleLayout,
+				emitter.Position,
+				receiver.Position,
+				shortcut.Reflections,
+				repairs,
+			)
+		}
+	}
+}
+
 func placeExit(w *world.World, protected []bool, rng *rand.Rand) error {
 	candidates := exitCandidates(w, rng)
 
@@ -668,7 +746,12 @@ func hasDirectSwitchHit(w *world.World) bool {
 	return false
 }
 
-func scramblePuzzle(w *world.World, routes []puzzleRoute, cfg PuzzleConfig, rng *rand.Rand) error {
+func scramblePuzzle(
+	w *world.World,
+	routes []puzzleRoute,
+	cfg PuzzleConfig,
+	rng *rand.Rand,
+) error {
 	const maxAttempts = 128
 
 	if hasDirectSwitchHit(w) {
@@ -678,30 +761,91 @@ func scramblePuzzle(w *world.World, routes []puzzleRoute, cfg PuzzleConfig, rng 
 		)
 	}
 
+	// Record every required orientation for each mirror.
+	requiredMasks := make(map[world.Position]uint8)
+
+	for _, route := range routes {
+		for _, mirror := range route.mirrors {
+			if _, ok := w.MirrorAt(mirror.Position); !ok {
+				return fmt.Errorf(
+					"missing mirror at %v",
+					mirror.Position,
+				)
+			}
+
+			requiredMasks[mirror.Position] |= uint8(1) << mirror.Orientation
+		}
+	}
+
 	quotaRejected := 0
 	shortcutRejected := 0
+
+	fmt.Printf("Puzzle scramble target: %d%% incorrect mirrors\n", cfg.MirrorPercentage)
 
 	for attempt := 1; attempt <= maxAttempts; attempt++ {
 		randomizePuzzle(w, rng)
 
 		quotasMet := true
+		adjusted := 0
 
 		for _, route := range routes {
+			required := (len(route.mirrors)*cfg.MirrorPercentage + 99) / 100
+
 			incorrect := 0
 
-			for _, mirror := range route.mirrors {
-				index, ok := w.MirrorAt(mirror.Position)
+			var correct []int
 
-				if !ok {
-					return fmt.Errorf("missing mirror at %v", mirror.Position)
-				}
+			for _, mirror := range route.mirrors {
+				index, _ := w.MirrorAt(mirror.Position)
 
 				if w.Mirrors[index].Orientation != mirror.Orientation {
 					incorrect++
+				} else {
+					correct = append(correct, index)
 				}
 			}
 
-			required := (len(route.mirrors)*cfg.MirrorPercentage + 99) / 100
+			if incorrect >= required {
+				continue
+			}
+
+			rng.Shuffle(len(correct), func(i, j int) {
+				correct[i], correct[j] = correct[j], correct[i]
+			})
+
+			for _, index := range correct {
+				if incorrect >= required {
+					break
+				}
+
+				mirror := &w.Mirrors[index]
+				mask := requiredMasks[mirror.Position]
+
+				var alternatives []world.MirrorOrientation
+
+				for _, orientation := range [...]world.MirrorOrientation{
+					world.MirrorNE,
+					world.MirrorES,
+					world.MirrorSW,
+					world.MirrorWN,
+				} {
+
+					if mask&(uint8(1)<<orientation) != 0 {
+						continue
+					}
+
+					alternatives = append(alternatives, orientation)
+				}
+
+				if len(alternatives) == 0 {
+					continue
+				}
+
+				mirror.Orientation = alternatives[rng.Intn(len(alternatives))]
+
+				incorrect++
+				adjusted++
+			}
 
 			if incorrect < required {
 				quotasMet = false
@@ -720,8 +864,12 @@ func scramblePuzzle(w *world.World, routes []puzzleRoute, cfg PuzzleConfig, rng 
 		}
 
 		fmt.Printf(
-			"Puzzle scramble: attempts=%d quotaRejected=%d shortcutRejected=%d\n",
+			"Puzzle scramble: attempts=%d "+
+				"adjusted=%d "+
+				"quotaRejected=%d "+
+				"shortcutRejected=%d\n",
 			attempt,
+			adjusted,
 			quotaRejected,
 			shortcutRejected,
 		)
