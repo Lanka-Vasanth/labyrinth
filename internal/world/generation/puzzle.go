@@ -440,6 +440,36 @@ func validatePuzzleRoutes(w *world.World, routes []puzzleRoute) error {
 	return nil
 }
 
+func validateMinimumReflections(w *world.World, cfg PuzzleConfig) error {
+	limit := cfg.MinSolutionReflections - 1
+	shortcuts := w.EnumerateWinningRoutesUpTo(limit)
+
+	if len(shortcuts) == 0 {
+		return nil
+	}
+
+	shortest := shortcuts[0]
+
+	for _, route := range shortcuts[1:] {
+		if route.Reflections < shortest.Reflections {
+			shortest = route
+		}
+	}
+
+	emitter := w.Emitters[shortest.EmitterIndex]
+	reciever := w.Switches[shortest.SwitchIndex]
+
+	return fmt.Errorf("%w: emitter = %v switch = %v"+
+		"reflections=%d minimum=%d length=%d",
+		errPuzzleLayout,
+		emitter.Position,
+		reciever.Position,
+		shortest.Reflections,
+		cfg.MinSolutionReflections,
+		len(shortest.Segments),
+	)
+}
+
 func placeExit(w *world.World, protected []bool, rng *rand.Rand) error {
 	candidates := exitCandidates(w, rng)
 

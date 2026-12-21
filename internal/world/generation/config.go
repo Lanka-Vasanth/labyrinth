@@ -32,7 +32,8 @@ type PropConfig struct {
 }
 
 type PuzzleConfig struct {
-	MirrorPercentage int
+	MirrorPercentage       int
+	MinSolutionReflections int
 }
 
 type Config struct {
@@ -76,7 +77,8 @@ func DefaultConfig() Config {
 			Attempts:        1200,
 		},
 		Puzzle: PuzzleConfig{
-			MirrorPercentage: 60,
+			MirrorPercentage:       75,
+			MinSolutionReflections: 4,
 		},
 	}
 }
@@ -182,6 +184,10 @@ func (cfg Config) Validate() error {
 		return fmt.Errorf(
 			"minimum incorrect mirror percentage must be between 0 and 100",
 		)
+	}
+
+	if cfg.Puzzle.MinSolutionReflections < 1 {
+		return fmt.Errorf("minimum solution reflections must be at least 1")
 	}
 
 	return nil

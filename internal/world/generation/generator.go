@@ -14,7 +14,10 @@ type puzzleDebug struct {
 	routes        []puzzleRoute
 }
 
-var errPuzzleScramble = errors.New("puzzle scrambling failed")
+var (
+	errPuzzleScramble = errors.New("puzzle scrambling failed")
+	errPuzzleLayout   = errors.New("puzzle layout rejected")
+)
 
 func generateOnce(cfg Config, debug *puzzleDebug) (*world.World, error) {
 	started := time.Now()
@@ -87,6 +90,18 @@ func generateOnce(cfg Config, debug *puzzleDebug) (*world.World, error) {
 	if err := validatePuzzleRoutes(w, routes); err != nil {
 		return nil, err
 	}
+
+	complexityStarted := time.Now()
+
+	if err := validateMinimumReflections(w, cfg.Puzzle); err != nil {
+		return nil, err
+	}
+
+	fmt.Printf(
+		"Puzzle complexity validation: %s (minimum=%d reflections)\n",
+		time.Since(complexityStarted),
+		cfg.Puzzle.MinSolutionReflections,
+	)
 
 	fmt.Printf(
 		"Puzzle validation: %s\n",
@@ -213,7 +228,9 @@ func generate(cfg Config, debug *puzzleDebug) (*world.World, error) {
 		}
 
 		if !errors.Is(err, errPuzzleScramble) {
-			return nil, err
+			if !errors.Is(err, errPuzzleLayout) {
+				return nil, err
+			}
 		}
 
 		lastErr = err
