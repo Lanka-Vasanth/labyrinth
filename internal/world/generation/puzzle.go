@@ -233,6 +233,25 @@ func absInt(value int) int {
 	return value
 }
 
+func compatibleOpticalNetwork(w *world.World, routes []puzzleRoute, candidate puzzleRoute, cfg PuzzleConfig) bool {
+	trial := world.New(w.Width, w.Height)
+
+	trialRoutes := make([]puzzleRoute, 0, len(routes)+1)
+
+	trialRoutes = append(trialRoutes, routes...)
+	trialRoutes = append(trialRoutes, candidate)
+
+	placePuzzleRoutes(trial, trialRoutes)
+
+	if err := validatePuzzleRoutes(trial, trialRoutes); err != nil {
+		return false
+	}
+
+	_, shortcut := trial.FindWinningRouteUpTo(cfg.MinSolutionReflections - 1)
+
+	return !shortcut
+}
+
 func constructPuzzleRoutes(w *world.World, playerCount int, cfg PuzzleConfig, rng *rand.Rand) ([]puzzleRoute, []bool, error) {
 	const networkAttempts = 12
 	const candidatesPerRoute = 64
@@ -253,6 +272,8 @@ func constructPuzzleRoutes(w *world.World, playerCount int, cfg PuzzleConfig, rn
 
 	targetMirrors := cfg.MinSolutionReflections + reflectionMargin
 	targetLength := (targetMirrors + 1) * preferredStraightLength
+
+	opticalRejected := 0
 
 	for attempt := 0; attempt < networkAttempts; attempt++ {
 		reserved := make([]bool, len(w.Tiles))
@@ -285,6 +306,11 @@ func constructPuzzleRoutes(w *world.World, playerCount int, cfg PuzzleConfig, rn
 				}
 
 				mirrors := mirrorsForPath(path)
+
+				if len(mirrors) < targetMirrors {
+					continue
+				}
+
 				score := routeScore(path, mirrors)
 
 				for _, mirror := range mirrors {
@@ -301,14 +327,28 @@ func constructPuzzleRoutes(w *world.World, playerCount int, cfg PuzzleConfig, rn
 					}
 				}
 
-				if score > bestScore {
-					bestScore = score
-
-					best = puzzleRoute{
-						path:    path,
-						mirrors: mirrors,
-					}
+				if score <= bestScore {
+					continue
 				}
+
+				proposed := puzzleRoute{
+					path:    path,
+					mirrors: mirrors,
+				}
+
+				if !compatibleOpticalNetwork(
+					w,
+					routes,
+					proposed,
+					cfg,
+				) {
+					opticalRejected++
+					continue
+				}
+
+				bestScore = score
+				best = proposed
+
 			}
 
 			if bestScore < 0 {
@@ -335,13 +375,24 @@ func constructPuzzleRoutes(w *world.World, playerCount int, cfg PuzzleConfig, rn
 		}
 
 		if len(routes) == playerCount {
+			fmt.Printf(
+				"Intended network: routes=%d "+
+					"attempts=%d opticalRejected=%d\n",
+				len(routes),
+				attempt+1,
+				opticalRejected,
+			)
+
 			return routes, reserved, nil
 		}
 	}
 
 	return nil, nil, fmt.Errorf(
-		"could not construct %d compatible beam routes",
+		"%w: could not construct %d compatible "+
+			"intended routes (opticalRejected=%d)",
+		errPuzzleLayout,
 		playerCount,
+		opticalRejected,
 	)
 }
 
