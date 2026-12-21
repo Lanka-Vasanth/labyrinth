@@ -32,9 +32,10 @@ type PropConfig struct {
 }
 
 type PuzzleConfig struct {
-	MirrorPercentage       int
-	MinSolutionReflections int
-	FalseMirrorPercentage  int
+	MirrorPercentage         int
+	MinSolutionReflections   int
+	FalseMirrorPercentage    int
+	MinSolutionMirrorChanges int
 }
 
 type Config struct {
@@ -78,9 +79,10 @@ func DefaultConfig() Config {
 			Attempts:        1200,
 		},
 		Puzzle: PuzzleConfig{
-			MirrorPercentage:       100,
-			MinSolutionReflections: 15,
-			FalseMirrorPercentage:  40,
+			MirrorPercentage:         100,
+			MinSolutionReflections:   15,
+			FalseMirrorPercentage:    40,
+			MinSolutionMirrorChanges: 6,
 		},
 	}
 }
@@ -194,6 +196,12 @@ func (cfg Config) Validate() error {
 
 	if cfg.Puzzle.FalseMirrorPercentage < 0 || cfg.Puzzle.FalseMirrorPercentage > 100 {
 		return fmt.Errorf("ambiguous mirror percentage must be between 0 and 100")
+	}
+
+	if cfg.Puzzle.MinSolutionMirrorChanges < 1 {
+		return fmt.Errorf(
+			"minimum solution mirror changes must be at least 1",
+		)
 	}
 
 	return nil

@@ -6,12 +6,13 @@ type MirrorSetting struct {
 }
 
 type WinningRoute struct {
-	EmitterIndex int
-	SwitchIndex  int
-	Direction    Direction
-	Segments     []BeamSegment
-	Mirrors      []MirrorSetting
-	Reflections  int
+	EmitterIndex  int
+	SwitchIndex   int
+	MirrorChanges int
+	Direction     Direction
+	Segments      []BeamSegment
+	Mirrors       []MirrorSetting
+	Reflections   int
 }
 
 type routeSearch struct {
@@ -22,23 +23,25 @@ type routeSearch struct {
 	assigned     map[int]MirrorOrientation
 	visited      map[rayState]bool
 
-	firstOnly      bool
-	segments       []BeamSegment
-	settings       []MirrorSetting
-	reflections    int
-	maxReflections int
+	firstOnly        bool
+	segments         []BeamSegment
+	settings         []MirrorSetting
+	reflections      int
+	maxReflections   int
+	maxMirrorChanges int
+	mirrorChanges    int
 }
 
 func (w *World) EnumerateWinningRoutes() []WinningRoute {
-	return w.enumerateWinningRoutes(-1, false)
+	return w.enumerateWinningRoutes(-1, -1, false)
 }
 
 func (w *World) EnumerateWinningRoutesUpTo(maxReflections int) []WinningRoute {
-	return w.enumerateWinningRoutes(maxReflections, false)
+	return w.enumerateWinningRoutes(maxReflections, -1, false)
 }
 
 func (w *World) FindWinningRouteUpTo(maxReflections int) (WinningRoute, bool) {
-	routes := w.enumerateWinningRoutes(maxReflections, true)
+	routes := w.enumerateWinningRoutes(maxReflections, -1, true)
 
 	if len(routes) == 0 {
 		return WinningRoute{}, false
@@ -47,7 +50,23 @@ func (w *World) FindWinningRouteUpTo(maxReflections int) (WinningRoute, bool) {
 	return routes[0], true
 }
 
-func (w *World) enumerateWinningRoutes(maxReflections int, firstOnly bool) []WinningRoute {
+func (w *World) FindWinningRouteWithinChanges(
+	maxChanges int,
+) (WinningRoute, bool) {
+	routes := w.enumerateWinningRoutes(
+		-1,
+		maxChanges,
+		true,
+	)
+
+	if len(routes) == 0 {
+		return WinningRoute{}, false
+	}
+
+	return routes[0], true
+}
+
+func (w *World) enumerateWinningRoutes(maxReflections int, maxMirrorChanges int, firstOnly bool) []WinningRoute {
 	var routes []WinningRoute
 
 	directions := [...]Direction{
@@ -64,14 +83,15 @@ func (w *World) enumerateWinningRoutes(maxReflections int, firstOnly bool) []Win
 			}
 
 			search := routeSearch{
-				world:          w,
-				emitterIndex:   index,
-				direction:      direction,
-				routes:         &routes,
-				assigned:       make(map[int]MirrorOrientation),
-				visited:        make(map[rayState]bool),
-				maxReflections: maxReflections,
-				firstOnly:      firstOnly,
+				world:            w,
+				emitterIndex:     index,
+				direction:        direction,
+				routes:           &routes,
+				assigned:         make(map[int]MirrorOrientation),
+				visited:          make(map[rayState]bool),
+				maxReflections:   maxReflections,
+				firstOnly:        firstOnly,
+				maxMirrorChanges: maxMirrorChanges,
 			}
 
 			search.walk(emitter.Position, direction)
@@ -172,6 +192,16 @@ func (search *routeSearch) reflect(index int, position Position, incoming Direct
 			continue
 		}
 
+		changeCost := 0
+
+		if orientation != search.world.Mirrors[index].Orientation {
+			changeCost = 1
+		}
+
+		if search.maxMirrorChanges >= 0 && search.mirrorChanges+changeCost > search.maxMirrorChanges {
+			continue
+		}
+
 		search.assigned[index] = orientation
 
 		search.settings = append(
@@ -182,7 +212,9 @@ func (search *routeSearch) reflect(index int, position Position, incoming Direct
 			},
 		)
 
+		search.mirrorChanges += changeCost
 		search.walk(position, outgoing)
+		search.mirrorChanges -= changeCost
 
 		delete(search.assigned, index)
 
@@ -196,11 +228,10 @@ func (search *routeSearch) recordRoute(switchIndex int) {
 		SwitchIndex:  switchIndex,
 		Direction:    search.direction,
 
-		Segments: append([]BeamSegment(nil), search.segments...),
-
-		Mirrors: append([]MirrorSetting(nil), search.settings...),
-
-		Reflections: search.reflections,
+		Segments:      append([]BeamSegment(nil), search.segments...),
+		Mirrors:       append([]MirrorSetting(nil), search.settings...),
+		Reflections:   search.reflections,
+		MirrorChanges: search.mirrorChanges,
 	}
 
 	*search.routes = append(*search.routes, route)

@@ -1042,6 +1042,7 @@ func scramblePuzzle(
 
 	quotaRejected := 0
 	shortcutRejected := 0
+	easyRejected := 0
 
 	fmt.Printf("Puzzle scramble target: %d%% incorrect mirrors\n", cfg.MirrorPercentage)
 
@@ -1126,6 +1127,28 @@ func scramblePuzzle(
 			continue
 		}
 
+		limit := cfg.MinSolutionMirrorChanges - 1
+
+		easyRoute, found := w.FindWinningRouteWithinChanges(limit)
+
+		if found {
+			easyRejected++
+
+			fmt.Printf(
+				"  Initial solution rejected: "+
+					"emitter=%v switch=%v "+
+					"reflections=%d mirrorChanges=%d "+
+					"minimum=%d\n",
+				w.Emitters[easyRoute.EmitterIndex].Position,
+				w.Switches[easyRoute.SwitchIndex].Position,
+				easyRoute.Reflections,
+				easyRoute.MirrorChanges,
+				cfg.MinSolutionMirrorChanges,
+			)
+
+			continue
+		}
+
 		fmt.Printf(
 			"Puzzle scramble: attempts=%d "+
 				"adjusted=%d "+
@@ -1142,11 +1165,14 @@ func scramblePuzzle(
 
 	return fmt.Errorf(
 		"%w: could not scramble after %d attempts "+
-			"(quotaRejected=%d shortcutRejected=%d)",
+			"(quotaRejected=%d "+
+			"shortcutRejected=%d "+
+			"easyRejected=%d)",
 		errPuzzleScramble,
 		maxAttempts,
 		quotaRejected,
 		shortcutRejected,
+		easyRejected,
 	)
 }
 
