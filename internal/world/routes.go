@@ -22,6 +22,7 @@ type routeSearch struct {
 	assigned     map[int]MirrorOrientation
 	visited      map[rayState]bool
 
+	firstOnly      bool
 	segments       []BeamSegment
 	settings       []MirrorSetting
 	reflections    int
@@ -29,14 +30,24 @@ type routeSearch struct {
 }
 
 func (w *World) EnumerateWinningRoutes() []WinningRoute {
-	return w.enumerateWinningRoutes(-1)
+	return w.enumerateWinningRoutes(-1, false)
 }
 
 func (w *World) EnumerateWinningRoutesUpTo(maxReflections int) []WinningRoute {
-	return w.enumerateWinningRoutes(maxReflections)
+	return w.enumerateWinningRoutes(maxReflections, false)
 }
 
-func (w *World) enumerateWinningRoutes(maxReflections int) []WinningRoute {
+func (w *World) FindWinningRouteUpTo(maxReflections int) (WinningRoute, bool) {
+	routes := w.enumerateWinningRoutes(maxReflections, true)
+
+	if len(routes) == 0 {
+		return WinningRoute{}, false
+	}
+
+	return routes[0], true
+}
+
+func (w *World) enumerateWinningRoutes(maxReflections int, firstOnly bool) []WinningRoute {
 	var routes []WinningRoute
 
 	directions := [...]Direction{
@@ -60,9 +71,14 @@ func (w *World) enumerateWinningRoutes(maxReflections int) []WinningRoute {
 				assigned:       make(map[int]MirrorOrientation),
 				visited:        make(map[rayState]bool),
 				maxReflections: maxReflections,
+				firstOnly:      firstOnly,
 			}
 
 			search.walk(emitter.Position, direction)
+
+			if firstOnly && len(routes) > 0 {
+				return routes
+			}
 		}
 	}
 
@@ -70,6 +86,10 @@ func (w *World) enumerateWinningRoutes(maxReflections int) []WinningRoute {
 }
 
 func (search *routeSearch) walk(current Position, direction Direction) {
+	if search.firstOnly && len(*search.routes) > 0 {
+		return
+	}
+
 	state := rayState{
 		Position:  current,
 		Direction: direction,

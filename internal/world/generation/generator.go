@@ -51,7 +51,7 @@ func generateOnce(cfg Config, debug *puzzleDebug) (*world.World, error) {
 
 	puzzleStarted := time.Now()
 
-	routes, protected, err := constructPuzzleRoutes(w, cfg.PlayerCount, puzzleRNG)
+	routes, protected, err := constructPuzzleRoutes(w, cfg.PlayerCount, cfg.Puzzle, puzzleRNG)
 	if err != nil {
 		return nil, err
 	}

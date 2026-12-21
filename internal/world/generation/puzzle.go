@@ -232,7 +232,7 @@ func absInt(value int) int {
 	return value
 }
 
-func constructPuzzleRoutes(w *world.World, playerCount int, rng *rand.Rand) ([]puzzleRoute, []bool, error) {
+func constructPuzzleRoutes(w *world.World, playerCount int, cfg PuzzleConfig, rng *rand.Rand) ([]puzzleRoute, []bool, error) {
 	const networkAttempts = 12
 	const candidatesPerRoute = 64
 
@@ -247,11 +247,11 @@ func constructPuzzleRoutes(w *world.World, playerCount int, rng *rand.Rand) ([]p
 		}
 	}
 
-	targetLength := len(starts) / playerCount / 2
-	targetLength = max(60, targetLength)
-	targetLength -= targetLength % 2
+	const reflectionMargin = 4
+	const preferredStraightLength = 4
 
-	minLength := targetLength * 2 / 3
+	targetMirrors := cfg.MinSolutionReflections + reflectionMargin
+	targetLength := (targetMirrors + 1) * preferredStraightLength
 
 	for attempt := 0; attempt < networkAttempts; attempt++ {
 		reserved := make([]bool, len(w.Tiles))
@@ -275,7 +275,7 @@ func constructPuzzleRoutes(w *world.World, playerCount int, rng *rand.Rand) ([]p
 
 				path := buildBeamPath(w, start, blocked, targetLength, rng)
 
-				if len(path)-1 < minLength {
+				if len(path) < 2 {
 					continue
 				}
 
@@ -442,31 +442,25 @@ func validatePuzzleRoutes(w *world.World, routes []puzzleRoute) error {
 
 func validateMinimumReflections(w *world.World, cfg PuzzleConfig) error {
 	limit := cfg.MinSolutionReflections - 1
-	shortcuts := w.EnumerateWinningRoutesUpTo(limit)
 
-	if len(shortcuts) == 0 {
+	shortcut, found := w.FindWinningRouteUpTo(limit)
+
+	if !found {
 		return nil
 	}
 
-	shortest := shortcuts[0]
+	emitter := w.Emitters[shortcut.EmitterIndex]
+	receiver := w.Switches[shortcut.SwitchIndex]
 
-	for _, route := range shortcuts[1:] {
-		if route.Reflections < shortest.Reflections {
-			shortest = route
-		}
-	}
-
-	emitter := w.Emitters[shortest.EmitterIndex]
-	reciever := w.Switches[shortest.SwitchIndex]
-
-	return fmt.Errorf("%w: emitter = %v switch = %v"+
-		"reflections=%d minimum=%d length=%d",
+	return fmt.Errorf(
+		"%w: emitter=%v switch=%v "+
+			"reflections=%d minimum=%d length=%d",
 		errPuzzleLayout,
 		emitter.Position,
-		reciever.Position,
-		shortest.Reflections,
+		receiver.Position,
+		shortcut.Reflections,
 		cfg.MinSolutionReflections,
-		len(shortest.Segments),
+		len(shortcut.Segments),
 	)
 }
 

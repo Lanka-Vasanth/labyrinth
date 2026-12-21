@@ -77,8 +77,8 @@ func DefaultConfig() Config {
 			Attempts:        1200,
 		},
 		Puzzle: PuzzleConfig{
-			MirrorPercentage:       75,
-			MinSolutionReflections: 4,
+			MirrorPercentage:       100,
+			MinSolutionReflections: 15,
 		},
 	}
 }
@@ -90,15 +90,15 @@ func ConfigForPlayers(playerCount int) Config {
 
 	switch playerCount {
 	case 2:
-		cfg.Width = 31
-	case 3:
 		cfg.Width = 37
+	case 3:
+		cfg.Width = 43
 	case 4:
-		cfg.Width = 41
-	case 5:
 		cfg.Width = 47
+	case 5:
+		cfg.Width = 53
 	case 6:
-		cfg.Width = 51
+		cfg.Width = 59
 	default:
 		return cfg
 	}
