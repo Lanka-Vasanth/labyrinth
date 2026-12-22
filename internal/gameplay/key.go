@@ -123,14 +123,14 @@ func (state *State) beginKeyRace() {
 		return
 	}
 
-	state.World.Batteries = nil
-	state.Beams = nil
-
 	position, found := state.findKeyPosition()
 
 	if !found {
 		return
 	}
+
+	state.World.Batteries = nil
+	state.Beams = nil
 
 	state.World.Exit.Unlocked = true
 

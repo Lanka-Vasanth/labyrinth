@@ -64,6 +64,7 @@ func (state *State) PlayerByID(id int) *Player {
 func (state *State) finish(winnerSlot int) {
 	state.WinnerSlot = winnerSlot
 	state.Phase = PhaseFinished
+	state.Beams = nil
 }
 
 func (state *State) Update(dt time.Duration) {

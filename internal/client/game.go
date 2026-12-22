@@ -191,6 +191,8 @@ func (game *Game) Update() error {
 		}
 	}
 
+	phase := game.State.Phase
+
 	game.State.Update(gameplay.TickDuration)
 
 	if game.State.Phase == gameplay.PhaseFinished {
@@ -203,18 +205,30 @@ func (game *Game) Update() error {
 
 	game.updatePlayer()
 
+	if game.State.Phase != phase {
+		return nil
+	}
+
 	player := game.State.Players[game.LocalPlayerIndex]
 
 	if inpututil.IsKeyJustPressed(ebiten.KeyE) {
 		game.State.Interact(player.ID)
 	}
 
-	if inpututil.IsKeyJustPressed(ebiten.KeyR) {
-		game.State.Rotate(player.ID)
+	if game.State.Phase != phase {
+		return nil
 	}
 
 	if inpututil.IsKeyJustPressed(ebiten.KeyQ) {
 		game.State.PlaceMarker(player.ID)
+	}
+
+	if game.State.Phase != phase {
+		return nil
+	}
+
+	if inpututil.IsKeyJustPressed(ebiten.KeyR) {
+		game.State.Rotate(player.ID)
 	}
 
 	return nil
