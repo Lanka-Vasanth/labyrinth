@@ -33,7 +33,7 @@ type Game struct {
 
 	Network       *Network
 	Lobby         *protocol.LobbyState
-	NetworkError  string
+	StatusError   string
 	LocalPlayerID int
 
 	toastText      string
@@ -101,7 +101,7 @@ func (game *Game) startOnlineMatch(welcome protocol.ServerMessage) error {
 		return fmt.Errorf("local player not found")
 	}
 
-	game.NetworkError = ""
+	game.StatusError = ""
 
 	return nil
 }
@@ -154,12 +154,19 @@ func (game *Game) Update() error {
 
 		world, err := generation.Generate(game.Config)
 		if err != nil {
-			return err
-		}
+			fmt.Printf(
+				"Could not generate match: %v\n",
+				err,
+			)
 
-		game.State = gameplay.NewState(world)
-		game.LocalPlayerIndex = 0
-		game.resetSnatchFeedback()
+			game.StatusError = "Could not generate maze. Press F5 to retry."
+		} else {
+			game.State = gameplay.NewState(world)
+			game.LocalPlayerIndex = 0
+			game.StatusError = ""
+
+			game.resetSnatchFeedback()
+		}
 	}
 
 	if inpututil.IsKeyJustPressed(ebiten.KeyF6) &&
@@ -253,8 +260,8 @@ func (game *Game) updateOnline() error {
 
 	select {
 	case <-game.Network.Done():
-		if game.NetworkError == "" {
-			game.NetworkError = "disconnected from server"
+		if game.StatusError == "" {
+			game.StatusError = "disconnected from server"
 		}
 
 		return nil
@@ -367,7 +374,7 @@ func (game *Game) updateLobby() error {
 			return fmt.Errorf("could not send start commadn")
 		}
 
-		game.NetworkError = ""
+		game.StatusError = ""
 	}
 
 	return nil
@@ -383,7 +390,7 @@ func (game *Game) handleServerMessage(message protocol.ServerMessage) error {
 
 		game.LocalPlayerID = *message.PlayerID
 		game.Lobby = message.Lobby
-		game.NetworkError = ""
+		game.StatusError = ""
 
 	case protocol.TypeLobbyState:
 		if message.Lobby == nil {
@@ -398,7 +405,7 @@ func (game *Game) handleServerMessage(message protocol.ServerMessage) error {
 			game.lastTick = 0
 			game.lastInput = gameplay.MoveInput{}
 			game.LocalPlayerIndex = 0
-			game.NetworkError = ""
+			game.StatusError = ""
 
 			game.resetSnatchFeedback()
 		}
@@ -407,7 +414,7 @@ func (game *Game) handleServerMessage(message protocol.ServerMessage) error {
 		return game.startOnlineMatch(message)
 
 	case protocol.TypeError:
-		game.NetworkError = message.Error
+		game.StatusError = message.Error
 	}
 
 	return nil
@@ -507,10 +514,10 @@ func (game *Game) Draw(screen *ebiten.Image) {
 
 	drawOpticalControls(screen, game.State, player)
 
-	if game.NetworkError != "" {
+	if game.StatusError != "" {
 		ebitenutil.DebugPrintAt(
 			screen,
-			game.NetworkError,
+			game.StatusError,
 			40,
 			40,
 		)
@@ -642,9 +649,9 @@ func (game *Game) drawLobby(screen *ebiten.Image) {
 		}
 	}
 
-	if game.NetworkError != "" {
+	if game.StatusError != "" {
 		y += 20
-		drawLine(game.NetworkError)
+		drawLine(game.StatusError)
 	}
 }
 

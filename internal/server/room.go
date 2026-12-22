@@ -334,7 +334,19 @@ func (room *Room) startMatch(playerID int) {
 
 	match, err := NewMatch(cfg)
 	if err != nil {
-		room.sendError(playerID, "could not generate the world")
+		fmt.Printf(
+			"Match generation failed: room=%s seed=%d players=%d error=%v\n",
+			room.code,
+			cfg.Seed,
+			cfg.PlayerCount,
+			err,
+		)
+
+		room.sendError(
+			playerID,
+			"Could not generate the world. Try starting again.",
+		)
+
 		return
 	}
 

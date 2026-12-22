@@ -79,15 +79,26 @@ func generateOnce(cfg Config, debug *puzzleDebug) (*world.World, error) {
 	placeProps(w, cfg.Props, true, occupied, propRNG)
 
 	if !w.IsConnected() {
-		return nil, fmt.Errorf("disconnected after terrain generation")
+		return nil, fmt.Errorf(
+			"%w: disconnected after terrain generation",
+			errPuzzleLayout,
+		)
 	}
 
 	if err := placeSpawns(w, cfg.PlayerCount, spawnRNG); err != nil {
-		return nil, err
+		return nil, fmt.Errorf(
+			"%w: spawn placement: %v",
+			errPuzzleLayout,
+			err,
+		)
 	}
 
 	if err := placeExit(w, occupied, exitRNG); err != nil {
-		return nil, err
+		return nil, fmt.Errorf(
+			"%w: exit placement: %v",
+			errPuzzleLayout,
+			err,
+		)
 	}
 
 	initializeBatteries(w)
