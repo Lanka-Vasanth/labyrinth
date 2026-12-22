@@ -6,7 +6,13 @@ import (
 	"github.com/Lanka-Vasanth/labyrinth/internal/world"
 )
 
-func randomPropPosition(w *world.World, def world.PropDef, rng *rand.Rand) (world.Position, bool) {
+func randomPropPosition(w *world.World, prop world.Prop, rng *rand.Rand) (world.Position, bool) {
+	def := prop.Definition()
+	footprint := prop.Footprint()
+
+	width := footprint.Width
+	height := footprint.Height
+
 	if def.RoomOnly {
 		if len(w.Rooms) == 0 {
 			return world.Position{}, false
@@ -14,19 +20,18 @@ func randomPropPosition(w *world.World, def world.PropDef, rng *rand.Rand) (worl
 
 		room := w.Rooms[rng.Intn(len(w.Rooms))]
 
-		if def.Width > room.Width ||
-			def.Height > room.Height {
+		if width > room.Width || height > room.Height {
 			return world.Position{}, false
 		}
 
 		return world.Position{
-			X: room.X + rng.Intn(room.Width-def.Width+1),
-			Y: room.Y + rng.Intn(room.Height-def.Height+1),
+			X: room.X + rng.Intn(room.Width-width+1),
+			Y: room.Y + rng.Intn(room.Height-height+1),
 		}, true
 	}
 
-	maxX := w.Width - def.Width - 1
-	maxY := w.Height - def.Height - 1
+	maxX := w.Width - width - 1
+	maxY := w.Height - height - 1
 
 	if maxX < 1 || maxY < 1 {
 		return world.Position{}, false
@@ -53,16 +58,18 @@ func placePropGroup(w *world.World, kinds []world.PropKind, count int, attempts 
 		kind := kinds[rng.Intn(len(kinds))]
 		def := kind.Definition()
 
-		pos, ok := randomPropPosition(w, def, rng)
+		prop := world.Prop{
+			Kind:     kind,
+			Rotation: uint8(rng.Intn(4)),
+		}
+
+		pos, ok := randomPropPosition(w, prop, rng)
 
 		if !ok {
 			continue
 		}
 
-		prop := world.Prop{
-			Kind:     kind,
-			Position: pos,
-		}
+		prop.Position = pos
 
 		if def.Solid && overlapsProtectedPath(w, prop, protected) {
 			continue

@@ -1,6 +1,10 @@
 package world
 
 func (world *World) CanPlaceProp(prop Prop) bool {
+	if prop.Rotation > 3 {
+		return false
+	}
+
 	footprint := prop.Footprint()
 
 	for y := footprint.Y; y < footprint.Y+footprint.Height; y++ {

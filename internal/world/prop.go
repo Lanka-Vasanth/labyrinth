@@ -22,6 +22,7 @@ type PropDef struct {
 type Prop struct {
 	Kind     PropKind
 	Position Position
+	Rotation uint8
 }
 
 var propDefinitions = [...]PropDef{
@@ -78,10 +79,17 @@ func (prop Prop) Definition() PropDef {
 func (prop Prop) Footprint() Room {
 	def := prop.Definition()
 
+	width := def.Width
+	height := def.Height
+
+	if prop.Rotation%2 != 0 {
+		width, height = height, width
+	}
+
 	return Room{
 		X:      prop.Position.X,
 		Y:      prop.Position.Y,
-		Width:  def.Width,
-		Height: def.Height,
+		Width:  width,
+		Height: height,
 	}
 }

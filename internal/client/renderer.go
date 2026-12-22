@@ -131,10 +131,11 @@ func DrawProps(screen *ebiten.Image, w *world.World, camera *Camera) {
 
 	for _, prop := range w.Props {
 		def := prop.Definition()
+		footprint := prop.Footprint()
 
 		x, y := camera.WorldToScreen(
-			float64(prop.Position.X),
-			float64(prop.Position.Y),
+			float64(footprint.X),
+			float64(footprint.Y),
 		)
 
 		clr := color.RGBA{130, 85, 85, 255}
@@ -147,8 +148,8 @@ func DrawProps(screen *ebiten.Image, w *world.World, camera *Camera) {
 			screen,
 			x+1,
 			y+1,
-			float32(def.Width)*scale-2,
-			float32(def.Height)*scale-2,
+			float32(footprint.Width)*scale-2,
+			float32(footprint.Height)*scale-2,
 			clr,
 			false,
 		)
