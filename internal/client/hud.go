@@ -279,6 +279,9 @@ func drawSwitchProgress(
 	state *gameplay.State,
 	x, y, width int,
 ) {
+	if state.Phase != gameplay.PhasePuzzle {
+		return
+	}
 	switches := state.World.Switches
 
 	drawLabel(

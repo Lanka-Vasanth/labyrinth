@@ -18,7 +18,7 @@ func check(condition bool, message string) {
 }
 
 func newState() *gameplay.State {
-	cfg := generation.DefaultConfig()
+	cfg := generation.ConfigForPlayers(2)
 
 	w, err := generation.Generate(cfg)
 	if err != nil {
