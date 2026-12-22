@@ -121,17 +121,21 @@ func drawSidebar(
 
 	y += 24
 
+	indicatorSize := (width + 180) / 2
+
+	indicatorX := x + (width-indicatorSize)/2
+
 	DrawPositionIndicator(
 		screen,
 		state,
 		player,
-		float32(x),
+		float32(indicatorX),
 		float32(y),
-		float32(width),
-		180,
+		float32(indicatorSize),
+		float32(indicatorSize),
 	)
 
-	y += 200
+	y += indicatorSize + 20
 
 	drawMarkerInventory(
 		screen,
@@ -568,16 +572,19 @@ func drawKeyControls(
 		hint = "Find or snatch the key"
 	}
 
+	const width = 170
+	const height = 28
+
 	x := ViewportX + 12
-	y := ViewportY + ViewportHeight - 48
+	y := ViewportY + ViewportHeight - height - 16
 
 	drawPanel(
 		screen,
 		float32(x),
 		float32(y),
-		220,
-		40,
+		width,
+		height,
 	)
 
-	drawLabel(screen, hint, x+8, y+12)
+	drawLabel(screen, hint, x+8, y+6)
 }

@@ -7,6 +7,7 @@ import (
 
 	"github.com/Lanka-Vasanth/labyrinth/internal/gameplay"
 	"github.com/Lanka-Vasanth/labyrinth/internal/protocol"
+	"github.com/Lanka-Vasanth/labyrinth/internal/world"
 	"github.com/Lanka-Vasanth/labyrinth/internal/world/generation"
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
@@ -15,7 +16,10 @@ import (
 )
 
 const (
-	CameraZoom = 4.0
+	CameraZoom    = 4.0
+	ToastDuration = 3 * time.Second
+	ToastFadeIn   = 200 * time.Millisecond
+	ToastFadeOut  = 300 * time.Millisecond
 )
 
 type Game struct {
@@ -31,6 +35,14 @@ type Game struct {
 	Lobby         *protocol.LobbyState
 	NetworkError  string
 	LocalPlayerID int
+
+	toastText      string
+	toastRemaining time.Duration
+	toastImage     *ebiten.Image
+
+	lastToastPhase gameplay.Phase
+	lastKeyCarrier int
+	keyWasCarried  bool
 
 	lastInput gameplay.MoveInput
 	lastTick  uint64
@@ -131,6 +143,7 @@ func newGame(state *gameplay.State) *Game {
 
 func (game *Game) Update() error {
 	defer game.updateSnatchFeedback(gameplay.TickDuration)
+	defer game.updateMatchToast(gameplay.TickDuration)
 
 	if game.Network != nil {
 		return game.updateOnline()
@@ -504,6 +517,7 @@ func (game *Game) Draw(screen *ebiten.Image) {
 	}
 
 	game.drawSnatchFeedback(screen)
+	game.drawMatchToast(screen)
 }
 
 func (game *Game) Layout(outsideWidth int, outsideHeight int) (int, int) {
@@ -679,6 +693,13 @@ func (game *Game) resetSnatchFeedback() {
 	game.lastSnatchSequence = 0
 	game.snatchFeedback = ""
 	game.snatchFeedbackTime = 0
+
+	game.toastText = ""
+	game.toastRemaining = 0
+
+	game.lastToastPhase = gameplay.PhasePuzzle
+	game.lastKeyCarrier = -1
+	game.keyWasCarried = false
 }
 
 func (game *Game) drawSnatchFeedback(
@@ -733,4 +754,118 @@ func (game *Game) drawSnatchFeedback(
 		x+12,
 		y+10,
 	)
+}
+
+func (game *Game) showMatchToast(message string) {
+	game.toastText = message
+	game.toastRemaining = ToastDuration
+}
+
+func (game *Game) playerNameForSlot(slot int) string {
+	if game.State != nil && game.Lobby != nil {
+		player := game.State.PlayerBySlot(slot)
+
+		if player != nil {
+			for _, member := range game.Lobby.Members {
+				if member.ID == player.ID {
+					return member.Username
+				}
+			}
+		}
+	}
+
+	return fmt.Sprintf("Player %d", slot+1)
+}
+
+func (game *Game) updateMatchToast(dt time.Duration) {
+	game.toastRemaining = max(0, game.toastRemaining-dt)
+
+	if game.State == nil {
+		return
+	}
+
+	state := game.State
+
+	if state.Phase != gameplay.PhaseKeyRace {
+		game.lastToastPhase = state.Phase
+		game.keyWasCarried = false
+		game.toastRemaining = 0
+		return
+	}
+
+	if game.lastToastPhase == gameplay.PhasePuzzle {
+		game.showMatchToast("All switches activated! Find the key and unlock the exit")
+	}
+
+	game.lastToastPhase = state.Phase
+
+	key := state.World.Key
+
+	if key.Location != world.KeyCarried {
+		game.keyWasCarried = false
+		return
+	}
+
+	if !game.keyWasCarried || key.CarrierSlot != game.lastKeyCarrier {
+		game.showMatchToast(fmt.Sprintf("%s has the key !", game.playerNameForSlot(key.CarrierSlot)))
+	}
+
+	game.lastKeyCarrier = key.CarrierSlot
+	game.keyWasCarried = true
+}
+
+func (game *Game) drawMatchToast(screen *ebiten.Image) {
+	if game.State == nil ||
+		game.State.Phase != gameplay.PhaseKeyRace ||
+		game.toastRemaining <= 0 {
+		return
+	}
+
+	elapsed := ToastDuration - game.toastRemaining
+
+	alpha := 1.0
+
+	if elapsed < ToastFadeIn {
+		alpha = float64(elapsed) / float64(ToastFadeIn)
+	} else if game.toastRemaining < ToastFadeOut {
+		alpha = float64(game.toastRemaining) / float64(ToastFadeOut)
+	}
+
+	const width = 440
+	const height = 36
+
+	if game.toastImage == nil {
+		game.toastImage = ebiten.NewImage(width, height)
+	}
+
+	game.toastImage.Clear()
+
+	drawPanel(
+		game.toastImage,
+		0, 0,
+		width,
+		height,
+	)
+
+	textWidth := len([]rune(game.toastText)) * 6
+	textX := max(8, (width-textWidth)/2)
+
+	drawLabel(
+		game.toastImage,
+		game.toastText,
+		textX,
+		(height-16)/2,
+	)
+
+	x := ViewportX + (ViewportWidth-width)/2
+
+	y := ViewportY + ViewportHeight - height - 16
+
+	options := &ebiten.DrawImageOptions{}
+
+	options.GeoM.Translate(float64(x), float64(y))
+
+	options.ColorScale.ScaleAlpha(float32(alpha))
+
+	screen.DrawImage(game.toastImage, options)
 }
