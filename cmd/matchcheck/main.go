@@ -1,10 +1,13 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/Lanka-Vasanth/labyrinth/internal/gameplay"
+	"github.com/Lanka-Vasanth/labyrinth/internal/protocol"
 	"github.com/Lanka-Vasanth/labyrinth/internal/world"
 	"github.com/Lanka-Vasanth/labyrinth/internal/world/generation"
 )
@@ -211,9 +214,78 @@ func checkTimeout() {
 	)
 }
 
+func checkWorldReconstruction() {
+	state := newState()
+	original := state.World
+
+	data := protocol.NewWorldData(state)
+
+	encoded, err := json.Marshal(data)
+	if err != nil {
+		panic(err)
+	}
+
+	var received protocol.WorldData
+
+	if err := json.Unmarshal(encoded, &received); err != nil {
+		panic(err)
+	}
+
+	reconstructed, err := received.BuildWorld()
+	if err != nil {
+		panic(err)
+	}
+
+	check(
+		original.Width == reconstructed.Width &&
+			original.Height == reconstructed.Height,
+		"world dimensions preserved",
+	)
+
+	check(
+		slices.Equal(original.Tiles, reconstructed.Tiles),
+		"terrain preserved",
+	)
+
+	check(
+		slices.Equal(original.Props, reconstructed.Props),
+		"prop positions and rotations preserved",
+	)
+
+	for y := 0; y < original.Height; y++ {
+		for x := 0; x < original.Width; x++ {
+			pos := world.Position{X: x, Y: y}
+
+			if original.IsWalkable(pos) !=
+				reconstructed.IsWalkable(pos) {
+				panic(fmt.Sprintf(
+					"walkability mismatch at %v",
+					pos,
+				))
+			}
+
+			if original.HasProp(pos) !=
+				reconstructed.HasProp(pos) {
+				panic(fmt.Sprintf(
+					"prop occupancy mismatch at %v",
+					pos,
+				))
+			}
+		}
+	}
+
+	check(
+		reconstructed.IsConnected(),
+		"reconstructed world remains connected",
+	)
+
+	fmt.Println("PASS: world occupancy preserved")
+}
+
 func main() {
 	checkLifecycle()
 	checkTimeout()
+	checkWorldReconstruction()
 
-	fmt.Println("\nMatch lifecycle checks passed")
+	fmt.Println("\nMatch checks passed")
 }
