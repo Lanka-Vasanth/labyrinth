@@ -274,9 +274,7 @@ func (game *Game) updateOnline() error {
 
 	select {
 	case <-game.Network.Done():
-		if game.StatusError == "" {
-			game.StatusError = "disconnected from server"
-		}
+		game.StatusError = "Disconnected from server. Restart client to reconnect"
 
 		return nil
 	default:
@@ -298,11 +296,11 @@ func (game *Game) updateOnline() error {
 			game.LocalPlayerID == game.Lobby.HostID &&
 			ebiten.IsFocused() &&
 			inpututil.IsKeyJustPressed(ebiten.KeyEnter) {
-			if !game.Network.Send(protocol.ClientMessage{
+			if !game.sendOnline(protocol.ClientMessage{
 				Type:    protocol.TypeReturnToLobby,
 				MatchID: game.matchID,
 			}) {
-				return fmt.Errorf("could not return to lobby")
+				return nil
 			}
 		}
 
@@ -322,12 +320,12 @@ func (game *Game) updateOnline() error {
 	}
 
 	if input != game.lastInput {
-		if !game.Network.Send(protocol.ClientMessage{
+		if !game.sendOnline(protocol.ClientMessage{
 			Type:    protocol.TypeInput,
 			MatchID: game.matchID,
 			Input:   input,
 		}) {
-			return fmt.Errorf("could not send movement input")
+			return nil
 		}
 
 		game.lastInput = input
@@ -338,34 +336,44 @@ func (game *Game) updateOnline() error {
 	}
 
 	if inpututil.IsKeyJustPressed(ebiten.KeyE) {
-		if !game.Network.Send(protocol.ClientMessage{
+		if !game.sendOnline(protocol.ClientMessage{
 			Type:    protocol.TypeInteract,
 			MatchID: game.matchID,
 		}) {
-			return fmt.Errorf("could not send interaction")
+			return nil
 		}
 	}
 
 	if inpututil.IsKeyJustPressed(ebiten.KeyQ) {
-		if !game.Network.Send(protocol.ClientMessage{
+		if !game.sendOnline(protocol.ClientMessage{
 			Type:    protocol.TypePlaceMarker,
 			MatchID: game.matchID,
 		}) {
-			return fmt.Errorf("could not send marker command")
+			return nil
 		}
 	}
 
 	if game.State.Phase == gameplay.PhasePuzzle &&
 		inpututil.IsKeyJustPressed(ebiten.KeyR) {
-		if !game.Network.Send(protocol.ClientMessage{
+		if !game.sendOnline(protocol.ClientMessage{
 			Type:    protocol.TypeRotate,
 			MatchID: game.matchID,
 		}) {
-			return fmt.Errorf("could not send rotation command")
+			return nil
 		}
 	}
 
 	return nil
+}
+
+func (game *Game) sendOnline(message protocol.ClientMessage) bool {
+	if game.Network.Send(message) {
+		return true
+	}
+
+	game.StatusError = "Disconnected from server.Restart client to reconnect"
+
+	return false
 }
 
 func (game *Game) updateLobby() error {
@@ -382,10 +390,10 @@ func (game *Game) updateLobby() error {
 	}
 
 	if inpututil.IsKeyJustPressed(ebiten.KeyEnter) {
-		if !game.Network.Send(protocol.ClientMessage{
+		if !game.sendOnline(protocol.ClientMessage{
 			Type: protocol.TypeStartMatch,
 		}) {
-			return fmt.Errorf("could not send start commadn")
+			return nil
 		}
 
 		game.StatusError = ""
