@@ -105,25 +105,46 @@ func DrawPositionIndicator(
 		false,
 	)
 
-	for _, receiver := range state.World.Switches {
-		if !receiver.Active {
-			continue
+	if state.Phase == gameplay.PhasePuzzle {
+		for _, receiver := range state.World.Switches {
+			if !receiver.Active {
+				continue
+			}
+
+			x, y := toCompass(
+				float64(receiver.Position.X)+0.5,
+				float64(receiver.Position.Y)+0.5,
+			)
+
+			clr := spawnColors[receiver.OwnerSlot]
+
+			vector.FillCircle(
+				screen,
+				x, y,
+				3,
+				clr,
+				true,
+			)
 		}
+	}
 
-		x, y := toCompass(
-			float64(receiver.Position.X)+0.5,
-			float64(receiver.Position.Y)+0.5,
-		)
+	if state.Phase == gameplay.PhaseKeyRace {
+		for _, other := range state.Players {
+			if other.Slot == player.Slot {
+				continue
+			}
 
-		clr := spawnColors[receiver.OwnerSlot]
+			otherX, otherY := toCompass(other.X, other.Y)
 
-		vector.FillCircle(
-			screen,
-			x, y,
-			3,
-			clr,
-			true,
-		)
+			vector.FillCircle(
+				screen,
+				otherX,
+				otherY,
+				3,
+				spawnColors[other.Slot],
+				true,
+			)
+		}
 	}
 
 	playerX, playerY := toCompass(

@@ -450,7 +450,7 @@ func (game *Game) Draw(screen *ebiten.Image) {
 
 	DrawPlayers(game.Viewport, game.State, game.Camera)
 
-	if game.LightingEnabled {
+	if game.LightingEnabled && game.State.Phase == gameplay.PhasePuzzle {
 		game.Lighting.Draw(game.Viewport)
 	}
 
