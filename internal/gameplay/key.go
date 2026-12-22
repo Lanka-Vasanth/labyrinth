@@ -199,12 +199,19 @@ func canSnatchKey(challenger, carrier *Player) bool {
 	challengerSpeed := math.Hypot(dx, dy)
 	carrierSpeed := math.Hypot(cx, cy)
 
-	if challengerSpeed < epsilon {
+	if sweptContactDistance(challenger, carrier) > PlayerRadius*2 {
 		return false
 	}
 
-	if sweptContactDistance(challenger, carrier) > PlayerRadius*2 {
-		return false
+	if challengerSpeed < epsilon {
+		if carrierSpeed < epsilon {
+			return false
+		}
+
+		rx := carrier.previousX - challenger.previousX
+		ry := carrier.previousY - challenger.previousY
+
+		return rx*cx+ry*cy < 0
 	}
 
 	if carrierSpeed < epsilon {
