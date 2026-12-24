@@ -30,6 +30,7 @@ type Game struct {
 	LightingEnabled  bool
 	LocalPlayerIndex int // REMOVE AFTER DONE
 	Viewport         *ebiten.Image
+	sprites          *spriteSet
 
 	Network       *Network
 	Lobby         *protocol.LobbyState
@@ -64,7 +65,11 @@ func NewOnlineGame(url string, request protocol.ClientMessage) (*Game, error) {
 		return nil, fmt.Errorf("could not send room request")
 	}
 
-	game := newGame(nil)
+	game, err := newGame(nil)
+	if err != nil {
+		network.Close()
+		return nil, err
+	}
 
 	game.Network = network
 	game.LocalPlayerID = -1
@@ -114,13 +119,20 @@ func NewGame() (*Game, error) {
 		return nil, err
 	}
 
-	game := newGame(gameplay.NewState(world))
+	game, err := newGame(gameplay.NewState(world))
+	if err != nil {
+		return nil, err
+	}
 	game.Config = cfg
 
 	return game, nil
 }
 
-func newGame(state *gameplay.State) *Game {
+func newGame(state *gameplay.State) (*Game, error) {
+	sprites, err := loadSprites()
+	if err != nil {
+		return nil, err
+	}
 	camera := NewCamera(
 		ViewportWidth,
 		ViewportHeight,
@@ -135,10 +147,11 @@ func newGame(state *gameplay.State) *Game {
 			ViewportWidth,
 			ViewportHeight,
 		),
+		sprites: sprites,
 
 		Lighting:        NewLighting(camera),
 		LightingEnabled: true,
-	}
+	}, nil
 }
 
 func (game *Game) Update() error {
@@ -474,7 +487,7 @@ func (game *Game) Draw(screen *ebiten.Image) {
 
 	game.Viewport.Fill(color.Black)
 
-	DrawWorld(game.Viewport, game.State.World, game.Camera)
+	DrawWorld(game.Viewport, game.State.World, game.Camera, game.sprites)
 
 	DrawBeams(game.Viewport, game.State, game.Camera)
 

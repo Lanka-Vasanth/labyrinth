@@ -2,6 +2,7 @@ package client
 
 import (
 	"image/color"
+	"math"
 
 	"github.com/Lanka-Vasanth/labyrinth/internal/gameplay"
 	"github.com/Lanka-Vasanth/labyrinth/internal/world"
@@ -10,11 +11,6 @@ import (
 )
 
 const TileSize = 16
-
-var (
-	wallColor  = color.RGBA{70, 76, 85, 255}
-	floorColor = color.RGBA{25, 30, 36, 255}
-)
 
 var spawnColors = [...]color.RGBA{
 	{220, 90, 90, 255},
@@ -25,9 +21,12 @@ var spawnColors = [...]color.RGBA{
 	{90, 200, 200, 255},
 }
 
-func DrawWorld(screen *ebiten.Image, w *world.World, camera *Camera) {
-	size := float32(camera.Scale())
-
+func DrawWorld(
+	screen *ebiten.Image,
+	w *world.World,
+	camera *Camera,
+	sprites *spriteSet,
+) {
 	minX, minY, maxX, maxY := camera.VisibleBounds()
 
 	minX = max(0, minX)
@@ -38,28 +37,28 @@ func DrawWorld(screen *ebiten.Image, w *world.World, camera *Camera) {
 
 	for y := minY; y < maxY; y++ {
 		for x := minX; x < maxX; x++ {
-			pos := world.Position{X: x, Y: y}
-
-			sx, sy := camera.WorldToScreen(
-				float64(x),
-				float64(y),
-			)
-
-			clr := color.RGBA{70, 76, 85, 255}
-
-			if w.At(pos) == world.Floor {
-				clr = color.RGBA{25, 30, 36, 255}
+			pos := world.Position{
+				X: x,
+				Y: y,
 			}
 
-			vector.FillRect(
-				screen,
-				sx,
-				sy,
-				size,
-				size,
-				clr,
-				false,
-			)
+			sprite := sprites.wall
+
+			if w.At(pos) == world.Floor {
+				sprite = sprites.floor
+			}
+
+			sx, sy := camera.WorldToScreen(float64(x), float64(y))
+
+			options := &ebiten.DrawImageOptions{}
+
+			options.GeoM.Scale(camera.Zoom, camera.Zoom)
+
+			options.GeoM.Translate(math.Round(float64(sx)), math.Round(float64(sy)))
+
+			options.Filter = ebiten.FilterNearest
+
+			screen.DrawImage(sprite, options)
 		}
 	}
 
