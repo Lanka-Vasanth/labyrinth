@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"embed"
 	"fmt"
+	"image"
+	"image/color"
 	"image/png"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -12,16 +14,27 @@ import (
 //go:embed assets/*.png
 var spriteFiles embed.FS
 
-type spriteSet struct {
-	wall  *ebiten.Image
-	floor *ebiten.Image
+type coloredSprite struct {
+	neutral *ebiten.Image
+	players [len(spawnColors)]*ebiten.Image
 }
 
-func loadSprite(name string, width int, height int) (*ebiten.Image, error) {
+type spriteSet struct {
+	wall   *ebiten.Image
+	floor  *ebiten.Image
+	mirror *ebiten.Image
+
+	laser     coloredSprite
+	switchOn  coloredSprite
+	switchOff coloredSprite
+	marker    coloredSprite
+}
+
+func decodeSprite(name string, width int, height int) (image.Image, error) {
 	data, err := spriteFiles.ReadFile("assets/" + name)
 	if err != nil {
 		return nil, fmt.Errorf(
-			"load sprite %s: %w",
+			"load sprite %s:%w",
 			name,
 			err,
 		)
@@ -49,22 +62,99 @@ func loadSprite(name string, width int, height int) (*ebiten.Image, error) {
 		)
 	}
 
+	return img, nil
+}
+
+func loadSprite(name string, width int, height int) (*ebiten.Image, error) {
+	img, err := decodeSprite(name, width, height)
+	if err != nil {
+		return nil, err
+	}
+
 	return ebiten.NewImageFromImage(img), nil
 }
 
+func recolorSprite(src image.Image, replacement color.Color) *ebiten.Image {
+	bounds := src.Bounds()
+	dst := image.NewNRGBA(bounds)
+
+	magenta := color.NRGBA{
+		R: 255,
+		G: 0,
+		B: 255,
+		A: 255,
+	}
+
+	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
+		for x := bounds.Min.X; x < bounds.Max.X; x++ {
+			pixel := color.NRGBAModel.Convert(src.At(x, y)).(color.NRGBA)
+
+			if pixel == magenta {
+				dst.Set(x, y, replacement)
+			} else {
+				dst.SetNRGBA(x, y, pixel)
+			}
+		}
+	}
+
+	return ebiten.NewImageFromImage(dst)
+}
+
+func loadColoredSprite(name string, width int, height int) (coloredSprite, error) {
+	var sprite coloredSprite
+
+	img, err := decodeSprite(name, width, height)
+	if err != nil {
+		return sprite, err
+	}
+
+	sprite.neutral = recolorSprite(
+		img,
+		color.RGBA{145, 150, 155, 255},
+	)
+
+	for slot, clr := range spawnColors {
+		sprite.players[slot] = recolorSprite(img, clr)
+	}
+
+	return sprite, nil
+}
+
 func loadSprites() (*spriteSet, error) {
-	wall, err := loadSprite("wall.png", TileSize, TileSize)
-	if err != nil {
-		return nil, err
+	sprites := &spriteSet{}
+
+	for _, asset := range []struct {
+		name string
+		dst  **ebiten.Image
+	}{
+		{"wall.png", &sprites.wall},
+		{"floor.png", &sprites.floor},
+		{"mirror.png", &sprites.mirror},
+	} {
+		img, err := loadSprite(asset.name, TileSize, TileSize)
+		if err != nil {
+			return nil, err
+		}
+
+		*asset.dst = img
 	}
 
-	floor, err := loadSprite("floor.png", TileSize, TileSize)
-	if err != nil {
-		return nil, err
+	for _, asset := range []struct {
+		name string
+		dst  *coloredSprite
+	}{
+		{"laser.png", &sprites.laser},
+		{"switch_on.png", &sprites.switchOn},
+		{"switch_off.png", &sprites.switchOff},
+		{"marker.png", &sprites.marker},
+	} {
+		img, err := loadColoredSprite(asset.name, TileSize, TileSize)
+		if err != nil {
+			return nil, err
+		}
+
+		*asset.dst = img
 	}
 
-	return &spriteSet{
-		wall:  wall,
-		floor: floor,
-	}, nil
+	return sprites, nil
 }

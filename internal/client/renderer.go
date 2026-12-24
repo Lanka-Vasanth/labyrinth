@@ -13,12 +13,53 @@ import (
 const TileSize = 16
 
 var spawnColors = [...]color.RGBA{
-	{220, 90, 90, 255},
-	{90, 140, 220, 255},
-	{90, 200, 120, 255},
-	{220, 190, 90, 255},
-	{170, 110, 220, 255},
-	{90, 200, 200, 255},
+	{249, 65, 68, 255},
+	{249, 199, 79, 255},
+	{144, 190, 109, 255},
+	{87, 117, 144, 255},
+	{243, 114, 44, 255},
+	{67, 170, 139, 255},
+}
+
+func drawTileSprite(
+	screen *ebiten.Image,
+	sprite *ebiten.Image,
+	camera *Camera,
+	pos world.Position,
+	quarterTurns int,
+) {
+	x, y := tileCenter(camera, pos)
+
+	bounds := sprite.Bounds()
+
+	options := &ebiten.DrawImageOptions{}
+
+	options.GeoM.Translate(-float64(bounds.Dx())/2, -float64(bounds.Dy())/2)
+
+	options.GeoM.Rotate(float64(quarterTurns) * math.Pi / 2)
+
+	options.GeoM.Scale(camera.Zoom, camera.Zoom)
+
+	options.GeoM.Translate(math.Round(float64(x)), math.Round(float64(y)))
+
+	options.Filter = ebiten.FilterNearest
+
+	screen.DrawImage(sprite, options)
+}
+
+func directionTurns(direction world.Direction) int {
+	switch direction {
+	case world.East:
+		return 0
+	case world.South:
+		return 1
+	case world.West:
+		return 2
+	case world.North:
+		return 3
+	}
+
+	return 0
 }
 
 func DrawWorld(
@@ -216,79 +257,25 @@ func DrawExit(
 	}
 }
 
-func DrawMarkers(screen *ebiten.Image, state *gameplay.State, camera *Camera) {
-	scale := float32(camera.Scale())
-
+func DrawMarkers(
+	screen *ebiten.Image,
+	state *gameplay.State,
+	camera *Camera,
+	sprites *spriteSet,
+) {
 	for _, marker := range state.Markers {
-		x, y := camera.WorldToScreen(
-			float64(marker.Position.X)+0.5,
-			float64(marker.Position.Y)+0.5,
-		)
-
 		owner := state.PlayerByID(marker.OwnerID)
+
 		if owner == nil {
 			continue
 		}
 
-		clr := spawnColors[owner.Slot]
-
-		var dx float32
-		var dy float32
-
-		switch marker.Direction {
-		case gameplay.North:
-			dy = -1
-		case gameplay.South:
-			dy = 1
-		case gameplay.East:
-			dx = 1
-		case gameplay.West:
-			dx = -1
-		}
-
-		length := scale * 0.25
-		head := scale * 0.15
-		thickness := scale * 0.055
-
-		startX := x - dx*length
-		startY := y - dy*length
-
-		endX := x + dx*length
-		endY := y + dy*length
-
-		vector.StrokeLine(
+		drawTileSprite(
 			screen,
-			startX, startY,
-			endX, endY,
-			thickness,
-			clr,
-			false,
-		)
-
-		baseX := endX - dx*head
-		baseY := endY - dy*head
-
-		px := -dy
-		py := dx
-
-		vector.StrokeLine(
-			screen,
-			endX, endY,
-			baseX+px*head,
-			baseY+py*head,
-			thickness,
-			clr,
-			false,
-		)
-
-		vector.StrokeLine(
-			screen,
-			endX, endY,
-			baseX-px*head,
-			baseY-py*head,
-			thickness,
-			clr,
-			false,
+			sprites.marker.players[owner.Slot],
+			camera,
+			marker.Position,
+			directionTurns(marker.Direction),
 		)
 	}
 }

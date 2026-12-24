@@ -9,16 +9,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/vector"
 )
 
-var (
-	beamColor = color.RGBA{255, 215, 130, 255}
-
-	emitterBaseColor = color.RGBA{55, 62, 70, 255}
-	emitterOffColor  = color.RGBA{145, 150, 155, 255}
-	emitterOnColor   = color.RGBA{245, 190, 85, 255}
-
-	mirrorFaceColor = color.RGBA{210, 225, 235, 255}
-	mirrorBackColor = color.RGBA{65, 72, 82, 255}
-)
+var beamColor = color.RGBA{255, 215, 130, 255}
 
 func tileCenter(camera *Camera, pos world.Position) (float32, float32) {
 	return camera.WorldToScreen(
@@ -27,149 +18,59 @@ func tileCenter(camera *Camera, pos world.Position) (float32, float32) {
 	)
 }
 
-func DrawEmitters(screen *ebiten.Image, w *world.World, camera *Camera) {
-	scale := float32(camera.Scale())
-
+func DrawEmitters(
+	screen *ebiten.Image,
+	w *world.World,
+	camera *Camera,
+	sprites *spriteSet,
+) {
 	for _, emitter := range w.Emitters {
-		x, y := tileCenter(camera, emitter.Position)
+		sprite := sprites.laser.neutral
 
-		offset := emitter.Direction.Offset()
-
-		dx := float32(offset.X)
-		dy := float32(offset.Y)
-
-		clr := emitterOffColor
-
-		if battery := w.InsertedBatteryAt(emitter.Position); battery != nil {
-			clr = spawnColors[battery.OwnerSlot]
+		if battery := w.InsertedBatteryAt(
+			emitter.Position,
+		); battery != nil {
+			sprite = sprites.laser.players[battery.OwnerSlot]
 		}
 
-		vector.FillCircle(
+		drawTileSprite(
 			screen,
-			x, y,
-			scale*0.32,
-			emitterBaseColor,
-			true,
-		)
-
-		vector.StrokeCircle(
-			screen,
-			x, y,
-			scale*0.32,
-			scale*0.035,
-			emitterOffColor,
-			true,
-		)
-
-		endX := x + dx*scale*0.30
-		endY := y + dy*scale*0.30
-
-		vector.StrokeLine(
-			screen,
-			x, y,
-			endX, endY,
-			scale*0.19,
-			clr,
-			true,
-		)
-
-		px := -dy
-		py := dx
-
-		vector.StrokeLine(
-			screen,
-			endX-px*scale*0.11,
-			endY-py*scale*0.11,
-			endX+px*scale*0.11,
-			endY+py*scale*0.11,
-			scale*0.045,
-			color.White,
-			true,
-		)
-
-		vector.FillCircle(
-			screen,
-			x, y,
-			scale*0.075,
-			clr,
-			true,
+			sprite,
+			camera,
+			emitter.Position,
+			directionTurns(emitter.Direction),
 		)
 	}
 }
 
-func DrawMirrors(screen *ebiten.Image, w *world.World, camera *Camera) {
-	scale := float32(camera.Scale())
-
+func DrawMirrors(
+	screen *ebiten.Image,
+	w *world.World,
+	camera *Camera,
+	sprites *spriteSet,
+) {
 	for _, mirror := range w.Mirrors {
-		x, y := tileCenter(camera, mirror.Position)
-
-		var nx, ny float32
+		var turns int
 
 		switch mirror.Orientation {
-		case world.MirrorNE:
-			nx, ny = 1, -1
-
-		case world.MirrorES:
-			nx, ny = 1, 1
-
-		case world.MirrorSW:
-			nx, ny = -1, 1
-
 		case world.MirrorWN:
-			nx, ny = -1, -1
-
+			turns = 0
+		case world.MirrorNE:
+			turns = 1
+		case world.MirrorES:
+			turns = 2
+		case world.MirrorSW:
+			turns = 3
 		default:
 			continue
 		}
 
-		nx *= 0.70710678
-		ny *= 0.70710678
-
-		tx := -ny
-		ty := nx
-
-		length := scale * 0.43
-		thickness := scale * 0.13
-
-		x1 := x - tx*length
-		y1 := y - ty*length
-
-		x2 := x + tx*length
-		y2 := y + ty*length
-
-		vector.StrokeLine(
+		drawTileSprite(
 			screen,
-			x1, y1,
-			x2, y2,
-			thickness,
-			color.RGBA{20, 25, 30, 255},
-			true,
-		)
-
-		backOffset := thickness * 0.30
-
-		vector.StrokeLine(
-			screen,
-			x1-nx*backOffset,
-			y1-ny*backOffset,
-			x2-nx*backOffset,
-			y2-ny*backOffset,
-			thickness*0.40,
-			mirrorBackColor,
-			true,
-		)
-
-		faceOffset := thickness * 0.30
-
-		vector.StrokeLine(
-			screen,
-			x1+nx*faceOffset,
-			y1+ny*faceOffset,
-			x2+nx*faceOffset,
-			y2+ny*faceOffset,
-			thickness*0.40,
-			mirrorFaceColor,
-			true,
+			sprites.mirror,
+			camera,
+			mirror.Position,
+			turns,
 		)
 	}
 }
@@ -261,53 +162,22 @@ func DrawSwitches(
 	screen *ebiten.Image,
 	w *world.World,
 	camera *Camera,
+	sprites *spriteSet,
 ) {
-	scale := float32(camera.Scale())
-
 	for _, receiver := range w.Switches {
-		x, y := tileCenter(camera, receiver.Position)
-
-		clr := spawnColors[receiver.OwnerSlot]
-
-		size := scale * 0.60
-		left := x - size/2
-		top := y - size/2
-
-		vector.FillRect(
-			screen,
-			left, top,
-			size, size,
-			color.RGBA{35, 39, 44, 255},
-			true,
-		)
-
-		vector.StrokeRect(
-			screen,
-			left, top,
-			size, size,
-			scale*0.045,
-			clr,
-			true,
-		)
+		sprite := sprites.switchOff.players[receiver.OwnerSlot]
 
 		if receiver.Active {
-			vector.FillCircle(
-				screen,
-				x, y,
-				scale*0.19,
-				clr,
-				true,
-			)
-		} else {
-			vector.StrokeCircle(
-				screen,
-				x, y,
-				scale*0.19,
-				scale*0.035,
-				clr,
-				true,
-			)
+			sprite = sprites.switchOn.players[receiver.OwnerSlot]
 		}
+
+		drawTileSprite(
+			screen,
+			sprite,
+			camera,
+			receiver.Position,
+			0,
+		)
 	}
 }
 
