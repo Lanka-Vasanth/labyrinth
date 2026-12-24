@@ -494,10 +494,10 @@ func (game *Game) Draw(screen *ebiten.Image) {
 	DrawSwitches(game.Viewport, game.State.World, game.Camera, game.sprites)
 	DrawEmitters(game.Viewport, game.State.World, game.Camera, game.sprites)
 	DrawMirrors(game.Viewport, game.State.World, game.Camera, game.sprites)
-	DrawBatteries(game.Viewport, game.State.World, game.Camera)
-	DrawKey(game.Viewport, game.State.World, game.Camera)
+	DrawBatteries(game.Viewport, game.State.World, game.Camera, game.sprites)
+	DrawKey(game.Viewport, game.State.World, game.Camera, game.sprites)
 
-	DrawExit(game.Viewport, game.State.World, game.Camera)
+	DrawExit(game.Viewport, game.State.World, game.Camera, game.sprites)
 
 	DrawPuzzleTarget(game.Viewport, game.State, player, game.Camera)
 

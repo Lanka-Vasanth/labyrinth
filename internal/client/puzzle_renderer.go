@@ -139,21 +139,19 @@ func DrawBatteries(
 	screen *ebiten.Image,
 	w *world.World,
 	camera *Camera,
+	sprites *spriteSet,
 ) {
-	scale := float32(camera.Scale())
-
 	for _, battery := range w.Batteries {
 		if battery.Location != world.BatteryGround {
 			continue
 		}
 
-		x, y := tileCenter(camera, battery.Position)
-
-		drawBattery(
+		drawTileSprite(
 			screen,
-			x, y,
-			scale*0.72,
-			spawnColors[battery.OwnerSlot],
+			sprites.battery.players[battery.OwnerSlot],
+			camera,
+			battery.Position,
+			0,
 		)
 	}
 }
@@ -248,17 +246,18 @@ func DrawKey(
 	screen *ebiten.Image,
 	w *world.World,
 	camera *Camera,
+	sprites *spriteSet,
 ) {
 	if w.Key.Location != world.KeyGround {
 		return
 	}
 
-	x, y := tileCenter(camera, w.Key.Position)
-
-	drawKey(
+	drawTileSprite(
 		screen,
-		x, y,
-		float32(camera.Scale())*0.85,
+		sprites.key,
+		camera,
+		w.Key.Position,
+		0,
 	)
 }
 

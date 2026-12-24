@@ -20,14 +20,19 @@ type coloredSprite struct {
 }
 
 type spriteSet struct {
-	wall   *ebiten.Image
-	floor  *ebiten.Image
-	mirror *ebiten.Image
+	wall       *ebiten.Image
+	floor      *ebiten.Image
+	mirror     *ebiten.Image
+	key        *ebiten.Image
+	exitOpen   *ebiten.Image
+	exitClosed *ebiten.Image
 
 	laser     coloredSprite
 	switchOn  coloredSprite
 	switchOff coloredSprite
 	marker    coloredSprite
+
+	battery coloredSprite
 }
 
 func decodeSprite(name string, width int, height int) (image.Image, error) {
@@ -130,6 +135,9 @@ func loadSprites() (*spriteSet, error) {
 		{"wall.png", &sprites.wall},
 		{"floor.png", &sprites.floor},
 		{"mirror.png", &sprites.mirror},
+		{"key.png", &sprites.key},
+		{"exit_open.png", &sprites.exitOpen},
+		{"exit_closed.png", &sprites.exitClosed},
 	} {
 		img, err := loadSprite(asset.name, TileSize, TileSize)
 		if err != nil {
@@ -147,6 +155,7 @@ func loadSprites() (*spriteSet, error) {
 		{"switch_on.png", &sprites.switchOn},
 		{"switch_off.png", &sprites.switchOff},
 		{"marker.png", &sprites.marker},
+		{"battery.png", &sprites.battery},
 	} {
 		img, err := loadColoredSprite(asset.name, TileSize, TileSize)
 		if err != nil {

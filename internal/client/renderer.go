@@ -201,60 +201,21 @@ func DrawExit(
 	screen *ebiten.Image,
 	w *world.World,
 	camera *Camera,
+	sprites *spriteSet,
 ) {
-	x, y := tileCenter(camera, w.Exit.Position)
-
-	scale := float32(camera.Scale())
-
-	size := scale * 0.70
-
-	clr := color.RGBA{125, 130, 140, 255}
+	sprite := sprites.exitClosed
 
 	if w.Exit.Unlocked {
-		clr = color.RGBA{100, 240, 170, 255}
+		sprite = sprites.exitOpen
 	}
 
-	vector.FillRect(
+	drawTileSprite(
 		screen,
-		x-size/2,
-		y-size/2,
-		size,
-		size,
-		color.RGBA{35, 40, 45, 255},
-		false,
+		sprite,
+		camera,
+		w.Exit.Position,
+		0,
 	)
-
-	vector.StrokeRect(
-		screen,
-		x-size/2,
-		y-size/2,
-		size,
-		size,
-		scale*0.045,
-		clr,
-		false,
-	)
-
-	if !w.Exit.Unlocked {
-		vector.StrokeLine(
-			screen,
-			x, y-size/2,
-			x, y+size/2,
-			scale*0.045,
-			clr,
-			false,
-		)
-	} else {
-		vector.FillRect(
-			screen,
-			x-size*0.20,
-			y-size*0.30,
-			size*0.40,
-			size*0.60,
-			clr,
-			false,
-		)
-	}
 }
 
 func DrawMarkers(
