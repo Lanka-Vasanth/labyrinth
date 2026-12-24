@@ -106,54 +106,64 @@ func DrawWorld(
 	DrawProps(screen, w, camera)
 }
 
-func DrawPlayers(screen *ebiten.Image, state *gameplay.State, camera *Camera) {
+func DrawPlayers(
+	screen *ebiten.Image,
+	state *gameplay.State,
+	camera *Camera,
+	sprites *spriteSet,
+	visuals map[int]*playerVisual,
+) {
+	const playerSpriteScale = 0.75
+
 	for _, player := range state.Players {
-		x, y := camera.WorldToScreen(
-			player.X,
-			player.Y,
+		px, py := playerRenderPosition(
+			player,
+			visuals,
 		)
 
-		radius := float32(gameplay.PlayerRadius * camera.Scale())
+		x, y := camera.WorldToScreen(px, py)
 
-		clr := spawnColors[player.Slot]
+		row := monkeyIdleRow(player.Facing)
+		frame := 0
+		flip := false
 
-		vector.FillCircle(
-			screen,
-			x,
-			y,
-			radius,
-			clr,
-			false,
-		)
-
-		fx, fy := x, y
-
-		switch player.Facing {
-		case gameplay.North:
-			fy -= radius
-
-		case gameplay.South:
-			fy += radius
-
-		case gameplay.East:
-			fx += radius
-
-		case gameplay.West:
-			fx -= radius
+		if visual := visuals[player.ID]; visual != nil {
+			row = visual.row
+			frame = visual.frame
+			flip = visual.flip
 		}
 
-		vector.StrokeLine(
-			screen,
-			x,
-			y,
-			fx,
-			fy,
-			2,
-			color.White,
-			false,
+		sprite := sprites.monkey[player.Slot][row][frame]
+
+		options := &ebiten.DrawImageOptions{}
+
+		options.GeoM.Translate(
+			-float64(TileSize)/2,
+			-float64(TileSize)/2,
 		)
 
+		if flip {
+			options.GeoM.Scale(-1, 1)
+		}
+
+		scale := camera.Zoom * playerSpriteScale
+
+		options.GeoM.Scale(scale, scale)
+
+		options.GeoM.Translate(
+			math.Round(float64(x)),
+			math.Round(float64(y)),
+		)
+
+		options.Filter = ebiten.FilterNearest
+
+		screen.DrawImage(sprite, options)
+
 		if state.HasKey(player) {
+			radius := float32(
+				gameplay.PlayerRadius * camera.Scale(),
+			)
+
 			vector.StrokeCircle(
 				screen,
 				x, y,

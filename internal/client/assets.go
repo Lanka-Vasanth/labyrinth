@@ -19,6 +19,11 @@ type coloredSprite struct {
 	players [len(spawnColors)]*ebiten.Image
 }
 
+const (
+	monkeyColumns = 4
+	monkeyRows    = 5
+)
+
 type spriteSet struct {
 	wall       *ebiten.Image
 	floor      *ebiten.Image
@@ -33,6 +38,8 @@ type spriteSet struct {
 	marker    coloredSprite
 
 	battery coloredSprite
+
+	monkey [len(spawnColors)][monkeyRows][monkeyColumns]*ebiten.Image
 }
 
 func decodeSprite(name string, width int, height int) (image.Image, error) {
@@ -163,6 +170,27 @@ func loadSprites() (*spriteSet, error) {
 		}
 
 		*asset.dst = img
+	}
+
+	monkey, err := loadColoredSprite("monkey.png", TileSize*monkeyColumns, TileSize*monkeyRows)
+	if err != nil {
+		return nil, err
+	}
+
+	for slot, sheet := range monkey.players {
+		for row := 0; row < monkeyRows; row++ {
+			for frame := 0; frame < monkeyColumns; frame++ {
+				x := frame * TileSize
+				y := row * TileSize
+
+				sprites.monkey[slot][row][frame] = sheet.SubImage(image.Rect(
+					x,
+					y,
+					x+TileSize,
+					y+TileSize,
+				)).(*ebiten.Image)
+			}
+		}
 	}
 
 	return sprites, nil

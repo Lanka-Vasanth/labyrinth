@@ -32,6 +32,9 @@ type Game struct {
 	Viewport         *ebiten.Image
 	sprites          *spriteSet
 
+	playerVisuals map[int]*playerVisual
+	visualState   *gameplay.State
+
 	Network       *Network
 	Lobby         *protocol.LobbyState
 	StatusError   string
@@ -157,6 +160,7 @@ func newGame(state *gameplay.State) (*Game, error) {
 func (game *Game) Update() error {
 	defer game.updateSnatchFeedback(gameplay.TickDuration)
 	defer game.updateMatchToast(gameplay.TickDuration)
+	defer game.updatePlayerVisuals()
 
 	if game.Network != nil {
 		return game.updateOnline()
@@ -483,7 +487,8 @@ func (game *Game) Draw(screen *ebiten.Image) {
 
 	player := game.State.Players[game.LocalPlayerIndex]
 
-	game.Camera.Follow(player.X, player.Y)
+	renderX, renderY := playerRenderPosition(player, game.playerVisuals)
+	game.Camera.Follow(renderX, renderY)
 
 	game.Viewport.Fill(color.Black)
 
@@ -503,7 +508,7 @@ func (game *Game) Draw(screen *ebiten.Image) {
 
 	DrawMarkers(game.Viewport, game.State, game.Camera, game.sprites)
 
-	DrawPlayers(game.Viewport, game.State, game.Camera)
+	DrawPlayers(game.Viewport, game.State, game.Camera, game.sprites, game.playerVisuals)
 
 	if game.LightingEnabled && game.State.Phase == gameplay.PhasePuzzle {
 		game.Lighting.Draw(game.Viewport)
