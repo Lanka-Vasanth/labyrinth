@@ -6,6 +6,7 @@ const (
 	PhasePuzzle Phase = iota
 	PhaseKeyRace
 	PhaseFinished
+	PhaseKeyReveal
 )
 
 func (phase Phase) String() string {
@@ -16,7 +17,13 @@ func (phase Phase) String() string {
 		return "Key Race"
 	case PhaseFinished:
 		return "Finished"
+	case PhaseKeyReveal:
+		return "Key Reveal"
 	default:
 		return "Unknown"
 	}
+}
+
+func (phase Phase) Playable() bool {
+	return phase == PhasePuzzle || phase == PhaseKeyRace
 }

@@ -43,7 +43,7 @@ func (match *Match) SetInput(playerID int, input gameplay.MoveInput) {
 }
 
 func (match *Match) queueAction(playerID int, kind protocol.MessageType) {
-	if match.state.Phase == gameplay.PhaseFinished {
+	if !match.state.Phase.Playable() {
 		return
 	}
 
@@ -90,7 +90,7 @@ func (match *Match) step() {
 	actions := match.pendingActions
 	match.pendingActions = nil
 
-	if match.state.Phase == gameplay.PhaseFinished {
+	if !match.state.Phase.Playable() {
 		return
 	}
 
@@ -100,7 +100,8 @@ func (match *Match) step() {
 
 	match.state.Update(gameplay.TickDuration)
 
-	if match.state.Phase == gameplay.PhaseFinished {
+	if match.state.Phase != phase ||
+		!match.state.Phase.Playable() {
 		return
 	}
 
@@ -159,8 +160,9 @@ func (match *Match) snapshot() protocol.Snapshot {
 		LastSnatchFrom: state.LastSnatchFrom,
 		LastSnatchTo:   state.LastSnatchTo,
 
-		Phase:         state.Phase,
-		TimeRemaining: state.TimeRemaining,
+		Phase:              state.Phase,
+		TimeRemaining:      state.TimeRemaining,
+		KeyRevealRemaining: state.KeyRevealRemaining,
 	}
 
 	for _, player := range match.state.Players {

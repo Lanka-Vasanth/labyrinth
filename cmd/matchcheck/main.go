@@ -74,6 +74,35 @@ func checkLifecycle() {
 	state.Update(gameplay.TickDuration)
 
 	check(
+		state.Phase == gameplay.PhaseKeyReveal,
+		"completed puzzle starts key reveal",
+	)
+
+	check(
+		state.World.Key.Location == world.KeyGround,
+		"key appears during reveal",
+	)
+
+	check(
+		!state.World.Exit.Unlocked,
+		"exit remains locked during reveal",
+	)
+
+	check(
+		len(state.World.Batteries) > 0,
+		"batteries retained during reveal",
+	)
+
+	timeBeforeReveal := state.TimeRemaining
+
+	state.Update(gameplay.KeyRevealDuration)
+
+	check(
+		state.TimeRemaining == timeBeforeReveal,
+		"countdown pauses during reveal",
+	)
+
+	check(
 		state.Phase == gameplay.PhaseKeyRace,
 		"completed puzzle starts key race",
 	)

@@ -122,7 +122,7 @@ func (game *Game) updatePlayerVisuals() {
 		dx := visual.x - previousX
 		dy := visual.y - previousY
 
-		moving := math.Hypot(dx, dy) > 0.0001 && game.State.Phase != gameplay.PhaseFinished
+		moving := math.Hypot(dx, dy) > 0.0001 && game.State.Phase.Playable()
 
 		row := monkeyIdleRow(player.Facing)
 		flip := false
@@ -142,7 +142,7 @@ func (game *Game) updatePlayerVisuals() {
 				row = monkeyWalkDown
 			}
 		} else if game.Network != nil &&
-			game.State.Phase != gameplay.PhaseFinished &&
+			game.State.Phase.Playable() &&
 			visual.walkGrace > 0 {
 
 			visual.walkGrace = max(

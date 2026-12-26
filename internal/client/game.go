@@ -48,8 +48,10 @@ type Game struct {
 	lastKeyCarrier int
 	keyWasCarried  bool
 
-	lastInput gameplay.MoveInput
-	lastTick  uint64
+	lastInput     gameplay.MoveInput
+	lastTick      uint64
+	revealElapsed time.Duration
+	revealState   *gameplay.State
 
 	lastSnatchSequence uint64
 	snatchFeedback     string
@@ -161,6 +163,7 @@ func (game *Game) Update() error {
 	defer game.updateSnatchFeedback(gameplay.TickDuration)
 	defer game.updateMatchToast(gameplay.TickDuration)
 	defer game.updatePlayerVisuals()
+	defer game.updateRevealClock()
 
 	if game.Network != nil {
 		return game.updateOnline()
@@ -212,7 +215,7 @@ func (game *Game) Update() error {
 
 	game.State.Update(gameplay.TickDuration)
 
-	if game.State.Phase == gameplay.PhaseFinished {
+	if game.State.Phase != phase || !game.State.Phase.Playable() {
 		return nil
 	}
 
@@ -348,7 +351,7 @@ func (game *Game) updateOnline() error {
 		game.lastInput = input
 	}
 
-	if !ebiten.IsFocused() {
+	if !ebiten.IsFocused() || !game.State.Phase.Playable() {
 		return nil
 	}
 
@@ -488,7 +491,10 @@ func (game *Game) Draw(screen *ebiten.Image) {
 	player := game.State.Players[game.LocalPlayerIndex]
 
 	renderX, renderY := playerRenderPosition(player, game.playerVisuals)
-	game.Camera.Follow(renderX, renderY)
+
+	cameraX, cameraY := game.revealCameraPosition(renderX, renderY)
+
+	game.Camera.Follow(cameraX, cameraY)
 
 	game.Viewport.Fill(color.Black)
 
@@ -510,7 +516,10 @@ func (game *Game) Draw(screen *ebiten.Image) {
 
 	DrawPlayers(game.Viewport, game.State, game.Camera, game.sprites, game.playerVisuals)
 
-	if game.LightingEnabled && game.State.Phase == gameplay.PhasePuzzle {
+	if game.LightingEnabled &&
+		(game.State.Phase == gameplay.PhasePuzzle ||
+			game.State.Phase == gameplay.PhaseKeyReveal) {
+
 		game.Lighting.Draw(game.Viewport)
 	}
 
@@ -582,6 +591,7 @@ func (game *Game) applySnapshot(snapshot protocol.Snapshot) {
 
 	state.Phase = snapshot.Phase
 	state.TimeRemaining = snapshot.TimeRemaining
+	state.KeyRevealRemaining = snapshot.KeyRevealRemaining
 
 	state.World.Switches = snapshot.Switches
 	state.World.Emitters = snapshot.Emitters
@@ -591,7 +601,9 @@ func (game *Game) applySnapshot(snapshot protocol.Snapshot) {
 	state.Markers = snapshot.Markers
 	state.World.Key = snapshot.Key
 
-	if state.Phase == gameplay.PhasePuzzle {
+	if state.Phase == gameplay.PhasePuzzle ||
+		state.Phase == gameplay.PhaseKeyReveal {
+
 		state.Beams = state.World.TraceActiveEmitters().Segments
 	} else {
 		state.Beams = nil
@@ -833,6 +845,17 @@ func (game *Game) updateMatchToast(dt time.Duration) {
 
 	state := game.State
 
+	if state.Phase == gameplay.PhaseKeyReveal {
+		if game.lastToastPhase != gameplay.PhaseKeyReveal {
+			game.showMatchToast("All switches activated! Find the key and unlock the exit")
+		}
+
+		game.lastToastPhase = state.Phase
+		game.keyWasCarried = false
+
+		return
+	}
+
 	if state.Phase != gameplay.PhaseKeyRace {
 		game.lastToastPhase = state.Phase
 		game.keyWasCarried = false
@@ -862,8 +885,8 @@ func (game *Game) updateMatchToast(dt time.Duration) {
 }
 
 func (game *Game) drawMatchToast(screen *ebiten.Image) {
-	if game.State == nil ||
-		game.State.Phase != gameplay.PhaseKeyRace ||
+	if game.State == nil || (game.State.Phase != gameplay.PhaseKeyRace &&
+		game.State.Phase != gameplay.PhaseKeyReveal) ||
 		game.toastRemaining <= 0 {
 		return
 	}

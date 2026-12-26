@@ -37,7 +37,7 @@ func (state *State) escapePlayer(player *Player) bool {
 }
 
 func (state *State) Interact(playerID int) bool {
-	if state.Phase == PhaseFinished {
+	if !state.Phase.Playable() {
 		return false
 	}
 

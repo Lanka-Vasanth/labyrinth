@@ -67,7 +67,7 @@ func (state *State) CanPlaceMarker(pos world.Position) bool {
 }
 
 func (state *State) PlaceMarker(playerID int) bool {
-	if state.Phase == PhaseFinished {
+	if !state.Phase.Playable() {
 		return false
 	}
 

@@ -59,7 +59,7 @@ func DrawPositionIndicator(
 			originY + float32(wy)*scale
 	}
 
-	if state.Phase == gameplay.PhasePuzzle {
+	if state.Phase == gameplay.PhasePuzzle || state.Phase == gameplay.PhaseKeyReveal {
 		for _, segment := range state.Beams {
 			x1, y1 := toCompass(
 				float64(segment.From.X)+0.5,
@@ -105,7 +105,7 @@ func DrawPositionIndicator(
 		false,
 	)
 
-	if state.Phase == gameplay.PhasePuzzle {
+	if state.Phase == gameplay.PhasePuzzle || state.Phase == gameplay.PhaseKeyReveal {
 		for _, receiver := range state.World.Switches {
 			if !receiver.Active {
 				continue

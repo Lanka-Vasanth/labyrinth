@@ -10,8 +10,9 @@ type State struct {
 	World   *world.World
 	Players []*Player
 
-	Config Config
-	Phase  Phase
+	Config             Config
+	Phase              Phase
+	KeyRevealRemaining time.Duration
 
 	WinnerSlot     int
 	SnatchCooldown time.Duration
@@ -72,6 +73,23 @@ func (state *State) Update(dt time.Duration) {
 		return
 	}
 
+	if state.Phase == PhaseKeyReveal {
+		state.KeyRevealRemaining = max(0, state.KeyRevealRemaining-dt)
+
+		if state.KeyRevealRemaining == 0 {
+			state.completeKeyReveal()
+		}
+
+		return
+
+		state.World.Exit.Unlocked = true
+
+		state.SnatchCooldown = 0
+		state.KeyRevealRemaining = 0
+
+		state.Phase = PhaseKeyRace
+	}
+
 	state.TimeRemaining -= dt
 
 	if state.TimeRemaining <= 0 {
@@ -104,7 +122,7 @@ func (state *State) PlayerBySlot(slot int) *Player {
 }
 
 func (state *State) MovePlayer(playerID int, input MoveInput, dt float64) {
-	if state.Phase == PhaseFinished {
+	if !state.Phase.Playable() {
 		return
 	}
 

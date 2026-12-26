@@ -65,6 +65,10 @@ func drawPhaseHeader(
 
 	case gameplay.PhaseFinished:
 		phaseLabel = "MATCH FINISHED"
+
+	case gameplay.PhaseKeyReveal:
+		phaseLabel = "KEY REVEAL"
+		objective = "Find the key to the exit"
 	}
 
 	drawLabel(
@@ -279,9 +283,11 @@ func drawSwitchProgress(
 	state *gameplay.State,
 	x, y, width int,
 ) {
-	if state.Phase != gameplay.PhasePuzzle {
+	if state.Phase != gameplay.PhasePuzzle &&
+		state.Phase != gameplay.PhaseKeyReveal {
 		return
 	}
+
 	switches := state.World.Switches
 
 	drawLabel(
@@ -457,6 +463,8 @@ func drawItemSlot(
 
 		status = "Key"
 		hint = "Reach the exit"
+	} else if state.Phase == gameplay.PhaseKeyReveal {
+		hint = "Key location revealed"
 	} else if state.Phase == gameplay.PhaseKeyRace {
 		hint = "Find or snatch the key"
 	}
@@ -481,7 +489,7 @@ func drawOpticalControls(
 	state *gameplay.State,
 	player *gameplay.Player,
 ) {
-	if state.Phase == gameplay.PhaseFinished {
+	if !state.Phase.Playable() {
 		return
 	}
 

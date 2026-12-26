@@ -89,6 +89,7 @@ type Snapshot struct {
 	LastSnatchFrom int           `json:"lastSnatchFrom"`
 	LastSnatchTo   int           `json:"lastSnatchTo"`
 
-	Phase         gameplay.Phase `json:"phase"`
-	TimeRemaining time.Duration  `json:"time_remaining"`
+	Phase              gameplay.Phase `json:"phase"`
+	TimeRemaining      time.Duration  `json:"time_remaining"`
+	KeyRevealRemaining time.Duration  `json:"key_reveal_remaining"`
 }

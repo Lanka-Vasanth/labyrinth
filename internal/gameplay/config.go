@@ -3,8 +3,9 @@ package gameplay
 import "time"
 
 const (
-	TickRate     = 60
-	TickDuration = time.Second / TickRate
+	TickRate          = 60
+	TickDuration      = time.Second / TickRate
+	KeyRevealDuration = 5 * time.Second
 )
 
 type Config struct {

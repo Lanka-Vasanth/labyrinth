@@ -129,18 +129,29 @@ func (state *State) beginKeyRace() {
 		return
 	}
 
-	state.World.Batteries = nil
-	state.Beams = nil
-
-	state.World.Exit.Unlocked = true
-
 	state.World.Key = world.Key{
 		Location:    world.KeyGround,
 		Position:    position,
 		CarrierSlot: -1,
 	}
 
+	state.KeyRevealRemaining = KeyRevealDuration
+	state.Phase = PhaseKeyReveal
+}
+
+func (state *State) completeKeyReveal() {
+	if state.Phase != PhaseKeyReveal {
+		return
+	}
+
+	state.World.Batteries = nil
+	state.Beams = nil
+
+	state.World.Exit.Unlocked = true
+
 	state.SnatchCooldown = 0
+	state.KeyRevealRemaining = 0
+
 	state.Phase = PhaseKeyRace
 }
 
