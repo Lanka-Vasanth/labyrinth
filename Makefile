@@ -26,6 +26,8 @@ build-web:
 	GOOS=js GOARCH=wasm go build -o $(WEB_DIR)/$(APP).wasm ./cmd/client
 	cp "$$(go env GOROOT)/lib/wasm/wasm_exec.js" $(WEB_DIR)/
 	cp web/index.html $(WEB_DIR)/
+	mkdir -p $(WEB_DIR)/fonts
+	cp internal/client/assets/fonts/* $(WEB_DIR)/fonts/
 
 run-web: build-web
 	go run ./cmd/server

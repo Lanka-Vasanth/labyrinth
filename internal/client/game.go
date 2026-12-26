@@ -10,7 +10,6 @@ import (
 	"github.com/Lanka-Vasanth/labyrinth/internal/world"
 	"github.com/Lanka-Vasanth/labyrinth/internal/world/generation"
 	"github.com/hajimehoshi/ebiten/v2"
-	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 	"github.com/hajimehoshi/ebiten/v2/vector"
 )
@@ -134,6 +133,10 @@ func NewGame() (*Game, error) {
 }
 
 func newGame(state *gameplay.State) (*Game, error) {
+	if err := loadUIFont(); err != nil {
+		return nil, err
+	}
+
 	sprites, err := loadSprites()
 	if err != nil {
 		return nil, err
@@ -564,7 +567,7 @@ func (game *Game) Draw(screen *ebiten.Image) {
 	drawOpticalControls(screen, game.State, player)
 
 	if game.StatusError != "" {
-		ebitenutil.DebugPrintAt(
+		drawLabel(
 			screen,
 			game.StatusError,
 			40,
@@ -641,8 +644,8 @@ func (game *Game) drawLobby(screen *ebiten.Image) {
 	x := 40
 	y := 40
 
-	drawLine := func(text string) {
-		ebitenutil.DebugPrintAt(screen, text, x, y)
+	drawLine := func(value string) {
+		drawLabel(screen, value, x, y)
 		y += 24
 	}
 
@@ -917,16 +920,17 @@ func (game *Game) drawMatchToast(screen *ebiten.Image) {
 		height,
 	)
 
-	textWidth := len([]rune(game.toastText)) * 6
-	textX := max(8, (width-textWidth)/2)
+	textWidth, textHeight := measureText(game.toastText, UILabelSize)
+
+	textX := max(8, int((float64(width)-textWidth)/2))
+	textY := int((float64(height) - textHeight) / 2)
 
 	drawLabel(
 		game.toastImage,
 		game.toastText,
 		textX,
-		(height-16)/2,
+		textY,
 	)
-
 	x := ViewportX + (ViewportWidth-width)/2
 
 	y := ViewportY + ViewportHeight - height - 16
