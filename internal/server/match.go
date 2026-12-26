@@ -90,7 +90,7 @@ func (match *Match) step() {
 	actions := match.pendingActions
 	match.pendingActions = nil
 
-	if !match.state.Phase.Playable() {
+	if match.state.Phase == gameplay.PhaseFinished {
 		return
 	}
 

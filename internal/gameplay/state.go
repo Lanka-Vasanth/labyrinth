@@ -81,13 +81,6 @@ func (state *State) Update(dt time.Duration) {
 		}
 
 		return
-
-		state.World.Exit.Unlocked = true
-
-		state.SnatchCooldown = 0
-		state.KeyRevealRemaining = 0
-
-		state.Phase = PhaseKeyRace
 	}
 
 	state.TimeRemaining -= dt
