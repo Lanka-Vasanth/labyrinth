@@ -27,6 +27,7 @@ func drawTileSprite(
 	camera *Camera,
 	pos world.Position,
 	quarterTurns int,
+	visualScale ...float64,
 ) {
 	x, y := tileCenter(camera, pos)
 
@@ -38,7 +39,13 @@ func drawTileSprite(
 
 	options.GeoM.Rotate(float64(quarterTurns) * math.Pi / 2)
 
-	options.GeoM.Scale(camera.Zoom, camera.Zoom)
+	scale := camera.Zoom
+
+	if len(visualScale) > 0 {
+		scale *= visualScale[0]
+	}
+
+	options.GeoM.Scale(scale, scale)
 
 	options.GeoM.Translate(math.Round(float64(x)), math.Round(float64(y)))
 
@@ -103,7 +110,7 @@ func DrawWorld(
 		}
 	}
 
-	DrawProps(screen, w, camera)
+	DrawProps(screen, w, camera, sprites)
 }
 
 func DrawPlayers(
@@ -168,7 +175,16 @@ func DrawPlayers(
 				screen,
 				x, y,
 				radius*1.45,
-				2,
+				6,
+				color.RGBA{16, 16, 16, 255},
+				true,
+			)
+
+			vector.StrokeCircle(
+				screen,
+				x, y,
+				radius*1.45,
+				4,
 				keyColor,
 				true,
 			)
@@ -176,17 +192,54 @@ func DrawPlayers(
 	}
 }
 
-func DrawProps(screen *ebiten.Image, w *world.World, camera *Camera) {
-	scale := float32(camera.Scale())
+func DrawProps(
+	screen *ebiten.Image,
+	w *world.World,
+	camera *Camera,
+	sprites *spriteSet,
+) {
+	tileScale := float32(camera.Scale())
 
 	for _, prop := range w.Props {
 		def := prop.Definition()
 		footprint := prop.Footprint()
 
-		x, y := camera.WorldToScreen(
-			float64(footprint.X),
-			float64(footprint.Y),
-		)
+		x, y := camera.WorldToScreen(float64(footprint.X), float64(footprint.Y))
+
+		width := float32(footprint.Width) * tileScale
+		height := float32(footprint.Height) * tileScale
+
+		centerX := x + width/2
+		centerY := y + height/2
+
+		sprite := sprites.props[prop.Kind]
+
+		if sprite != nil {
+			bounds := sprite.Bounds()
+
+			options := &ebiten.DrawImageOptions{}
+
+			options.GeoM.Translate(-float64(bounds.Dx())/2, -float64(bounds.Dy())/2)
+
+			options.GeoM.Rotate(float64(prop.Rotation) * math.Pi / 2)
+
+			scale := camera.Zoom * prop.RenderScale()
+
+			options.GeoM.Scale(scale, scale)
+
+			options.GeoM.Translate(math.Round(float64(centerX)), math.Round(float64(centerY)))
+
+			options.Filter = ebiten.FilterNearest
+
+			screen.DrawImage(sprite, options)
+
+			continue
+		}
+
+		visualScale := float32(prop.RenderScale())
+
+		drawWidth := (width - 2) * visualScale
+		drawHeight := (height - 2) * visualScale
 
 		clr := color.RGBA{130, 85, 85, 255}
 
@@ -196,14 +249,13 @@ func DrawProps(screen *ebiten.Image, w *world.World, camera *Camera) {
 
 		vector.FillRect(
 			screen,
-			x+1,
-			y+1,
-			float32(footprint.Width)*scale-2,
-			float32(footprint.Height)*scale-2,
+			centerX-drawWidth/2,
+			centerY-drawHeight/2,
+			drawWidth,
+			drawHeight,
 			clr,
 			false,
 		)
-
 	}
 }
 

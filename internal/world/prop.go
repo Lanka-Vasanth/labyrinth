@@ -4,57 +4,108 @@ type PropKind uint8
 
 const (
 	PropBarrel PropKind = iota
-	PropCrate
-	PropStatue
-	PropCarpet
-	PropBones
-	PropDebris
+	PropCrate1
+	PropCrate2
+	PropBox1
+	PropComputer1
+	PropCryonic
+	PropShelf1
+	PropShelf2
+	PropLabcoat1
+	PropLabcoat2
+	PropFluid1
+	PropFluid2
+	PropPapers1
+	PropPapers2
 )
 
 type PropDef struct {
-	Kind     PropKind
-	Width    int
-	Height   int
-	Solid    bool
-	RoomOnly bool
+	Kind             PropKind
+	Width            int
+	Height           int
+	Solid            bool
+	RoomOnly         bool
+	VisualScale      float64
+	FixedOrientation bool
 }
 
 type Prop struct {
-	Kind     PropKind
-	Position Position
-	Rotation uint8
+	Kind        PropKind
+	Position    Position
+	Rotation    uint8
+	VisualScale float64
 }
 
 var propDefinitions = [...]PropDef{
 	{
 		Kind:  PropBarrel,
 		Width: 1, Height: 1,
-		Solid: true, RoomOnly: true,
+		Solid: true, RoomOnly: true, FixedOrientation: true,
 	},
 	{
-		Kind:  PropCrate,
+		Kind:  PropCrate1,
 		Width: 1, Height: 1,
-		Solid: true, RoomOnly: true,
+		Solid: true, RoomOnly: true, FixedOrientation: true,
 	},
 	{
-		Kind:  PropStatue,
+		Kind:  PropCrate2,
+		Width: 2, Height: 1,
+		Solid: true, RoomOnly: true, FixedOrientation: true,
+	},
+	{
+		Kind:  PropBox1,
 		Width: 1, Height: 1,
+		Solid: true, RoomOnly: true, FixedOrientation: true,
+	},
+	{
+		Kind:  PropComputer1,
+		Width: 1, Height: 1,
+		Solid: true, RoomOnly: true, FixedOrientation: true,
+	},
+	{
+		Kind:  PropCryonic,
+		Width: 1, Height: 2,
+		Solid: true, RoomOnly: true, FixedOrientation: true,
+	},
+	{
+		Kind:  PropShelf1,
+		Width: 1, Height: 2,
+		Solid: true, RoomOnly: true, FixedOrientation: true,
+	},
+	{
+		Kind:  PropShelf2,
+		Width: 2, Height: 2,
 		Solid: true, RoomOnly: true,
 	},
 	{
-		Kind:  PropCarpet,
-		Width: 3, Height: 2,
+		Kind:  PropLabcoat1,
+		Width: 1, Height: 1,
+		Solid: false, RoomOnly: false,
+	},
+	{
+		Kind:  PropLabcoat2,
+		Width: 1, Height: 1,
+		Solid: false, RoomOnly: false,
+	},
+	{
+		Kind:  PropFluid1,
+		Width: 1, Height: 1,
+		Solid: false, RoomOnly: false,
+	},
+	{
+		Kind:  PropFluid2,
+		Width: 2, Height: 2,
+		Solid: false, RoomOnly: false,
+	},
+	{
+		Kind:  PropPapers1,
+		Width: 2, Height: 2,
 		Solid: false, RoomOnly: true,
 	},
 	{
-		Kind:  PropBones,
+		Kind:  PropPapers2,
 		Width: 1, Height: 1,
-		Solid: false, RoomOnly: false,
-	},
-	{
-		Kind:  PropDebris,
-		Width: 1, Height: 1,
-		Solid: false, RoomOnly: false,
+		Solid: false, RoomOnly: true,
 	},
 }
 
@@ -92,4 +143,16 @@ func (prop Prop) Footprint() Room {
 		Width:  width,
 		Height: height,
 	}
+}
+
+func (prop Prop) RenderScale() float64 {
+	if prop.VisualScale != 0 {
+		return prop.VisualScale
+	}
+
+	if scale := prop.Definition().VisualScale; scale != 0 {
+		return scale
+	}
+
+	return 1.0
 }

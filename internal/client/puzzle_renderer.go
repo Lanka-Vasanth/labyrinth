@@ -258,6 +258,7 @@ func DrawKey(
 		camera,
 		w.Key.Position,
 		0,
+		0.5,
 	)
 }
 

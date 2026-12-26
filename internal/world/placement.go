@@ -1,7 +1,17 @@
 package world
 
 func (world *World) CanPlaceProp(prop Prop) bool {
+	if int(prop.Kind) >= len(propDefinitions) {
+		return false
+	}
+
 	if prop.Rotation > 3 {
+		return false
+	}
+
+	scale := prop.RenderScale()
+
+	if !(scale >= 0.1 && scale <= 1.0) {
 		return false
 	}
 
@@ -36,6 +46,8 @@ func (world *World) PlaceProp(prop Prop) bool {
 	if !world.CanPlaceProp(prop) {
 		return false
 	}
+
+	prop.VisualScale = prop.RenderScale()
 
 	occupancy := Decorative
 

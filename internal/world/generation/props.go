@@ -58,9 +58,16 @@ func placePropGroup(w *world.World, kinds []world.PropKind, count int, attempts 
 		kind := kinds[rng.Intn(len(kinds))]
 		def := kind.Definition()
 
+		rotation := uint8(0)
+
+		if !def.FixedOrientation {
+			rotation = uint8(rng.Intn(4))
+		}
+
 		prop := world.Prop{
-			Kind:     kind,
-			Rotation: uint8(rng.Intn(4)),
+			Kind:        kind,
+			Rotation:    rotation,
+			VisualScale: def.VisualScale,
 		}
 
 		pos, ok := randomPropPosition(w, prop, rng)

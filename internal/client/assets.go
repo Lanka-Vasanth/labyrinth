@@ -8,6 +8,7 @@ import (
 	"image/color"
 	"image/png"
 
+	"github.com/Lanka-Vasanth/labyrinth/internal/world"
 	"github.com/hajimehoshi/ebiten/v2"
 )
 
@@ -40,6 +41,8 @@ type spriteSet struct {
 	battery coloredSprite
 
 	monkey [len(spawnColors)][monkeyRows][monkeyColumns]*ebiten.Image
+
+	props map[world.PropKind]*ebiten.Image
 }
 
 func decodeSprite(name string, width int, height int) (image.Image, error) {
@@ -191,6 +194,40 @@ func loadSprites() (*spriteSet, error) {
 				)).(*ebiten.Image)
 			}
 		}
+	}
+
+	propFiles := map[world.PropKind]string{
+		world.PropBarrel:    "barrel.png",
+		world.PropCrate1:    "crates1x1.png",
+		world.PropCrate2:    "crates2x1.png",
+		world.PropBox1:      "box_1.png",
+		world.PropComputer1: "computer1.png",
+		world.PropCryonic:   "cryonic.png",
+		world.PropShelf1:    "shelf_1.png",
+		world.PropShelf2:    "shelf_2.png",
+		world.PropLabcoat1:  "labcoat_1.png",
+		world.PropLabcoat2:  "labcoat_2.png",
+		world.PropFluid1:    "fluid_1.png",
+		world.PropFluid2:    "fluid_2.png",
+		world.PropPapers1:   "papers_1.png",
+		world.PropPapers2:   "papers_2.png",
+	}
+
+	sprites.props = make(map[world.PropKind]*ebiten.Image)
+
+	for kind, filename := range propFiles {
+		def := kind.Definition()
+
+		img, err := loadSprite(
+			filename,
+			def.Width*TileSize,
+			def.Height*TileSize,
+		)
+		if err != nil {
+			return nil, err
+		}
+
+		sprites.props[kind] = img
 	}
 
 	return sprites, nil
