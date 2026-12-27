@@ -4,7 +4,9 @@ package main
 
 import (
 	"flag"
+	"fmt"
 	"log"
+	"syscall/js"
 
 	"github.com/Lanka-Vasanth/labyrinth/internal/client"
 	"github.com/Lanka-Vasanth/labyrinth/internal/protocol"
@@ -45,6 +47,8 @@ func main() {
 		return
 	}
 
+	game.CopyRoomCode = copyRoomCode
+
 	defer game.Network.Close()
 
 	ebiten.SetRunnableOnUnfocused(true)
@@ -52,4 +56,56 @@ func main() {
 	if err := ebiten.RunGame(game); err != nil {
 		log.Print(err)
 	}
+
+	if game.LeftRoom {
+		game.Network.Close()
+
+		js.Global().
+			Get("location").
+			Call("reload")
+	}
+}
+
+func copyRoomCode(code string) <-chan error {
+	result := make(chan error, 1)
+
+	clipboard := js.Global().
+		Get("navigator").
+		Get("clipboard")
+
+	if clipboard.IsUndefined() ||
+		clipboard.IsNull() {
+		result <- fmt.Errorf("clipboard unavailable")
+		return result
+	}
+
+	var success js.Func
+	var failure js.Func
+
+	success = js.FuncOf(
+		func(this js.Value, args []js.Value) any {
+			result <- nil
+
+			success.Release()
+			failure.Release()
+
+			return nil
+		},
+	)
+
+	failure = js.FuncOf(
+		func(this js.Value, args []js.Value) any {
+			result <- fmt.Errorf("clipboard write failed")
+
+			success.Release()
+			failure.Release()
+
+			return nil
+		},
+	)
+
+	clipboard.Call("writeText", code).
+		Call("then", success, failure)
+
+	return result
 }

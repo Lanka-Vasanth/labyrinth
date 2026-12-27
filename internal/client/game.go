@@ -43,6 +43,8 @@ type Game struct {
 	toastRemaining time.Duration
 	toastImage     *ebiten.Image
 
+	lastActiveSwitches uint8
+
 	lastToastPhase gameplay.Phase
 	lastKeyCarrier int
 	keyWasCarried  bool
@@ -56,6 +58,11 @@ type Game struct {
 	snatchFeedback     string
 	snatchFeedbackTime time.Duration
 	matchID            uint64
+
+	CopyRoomCode    func(string) <-chan error
+	LeftRoom        bool
+	clipboardResult <-chan error
+	clipboardStatus string
 }
 
 func NewOnlineGame(url string, request protocol.ClientMessage) (*Game, error) {
@@ -295,16 +302,16 @@ func (game *Game) updateOnline() error {
 		return err
 	}
 
+	if game.State == nil {
+		return game.updateLobby()
+	}
+
 	select {
 	case <-game.Network.Done():
 		game.StatusError = "Disconnected from server. Restart client to reconnect"
 
 		return nil
 	default:
-	}
-
-	if game.State == nil {
-		return game.updateLobby()
 	}
 
 	select {
@@ -397,32 +404,6 @@ func (game *Game) sendOnline(message protocol.ClientMessage) bool {
 	game.StatusError = "Disconnected from server.Restart client to reconnect"
 
 	return false
-}
-
-func (game *Game) updateLobby() error {
-	if game.Lobby == nil {
-		return nil
-	}
-
-	if game.LocalPlayerID != game.Lobby.HostID {
-		return nil
-	}
-
-	if len(game.Lobby.Members) < generation.MinPlayers {
-		return nil
-	}
-
-	if inpututil.IsKeyJustPressed(ebiten.KeyEnter) {
-		if !game.sendOnline(protocol.ClientMessage{
-			Type: protocol.TypeStartMatch,
-		}) {
-			return nil
-		}
-
-		game.StatusError = ""
-	}
-
-	return nil
 }
 
 func (game *Game) handleServerMessage(message protocol.ServerMessage) error {
@@ -640,76 +621,6 @@ func (game *Game) applySnapshot(snapshot protocol.Snapshot) {
 	state.Players = players
 }
 
-func (game *Game) drawLobby(screen *ebiten.Image) {
-	x := 40
-	y := 40
-
-	drawLine := func(value string) {
-		drawLabel(screen, value, x, y)
-		y += 24
-	}
-
-	drawLine("LABYRINTH")
-	drawLine("MULTIPLAYER LOBBY")
-	y += 20
-
-	if game.Lobby == nil {
-		drawLine("Connecting to room...")
-	} else {
-		lobby := game.Lobby
-
-		if lobby.Notice != "" {
-			drawLine(lobby.Notice)
-			y += 20
-		}
-
-		drawLine(fmt.Sprintf("Room code: %s", lobby.Code))
-
-		drawLine(fmt.Sprintf(
-			"Players: %d / %d",
-			len(lobby.Members),
-			lobby.MaxPlayers,
-		))
-
-		y += 20
-
-		for _, member := range lobby.Members {
-			name := member.Username
-
-			if member.ID == lobby.HostID {
-				name += " [HOST]"
-			}
-
-			if member.ID == game.LocalPlayerID {
-				name += " [YOU]"
-			}
-
-			if !member.Connected {
-				name += " [DISCONNECTED]"
-			}
-
-			drawLine(name)
-		}
-
-		y += 20
-
-		if game.LocalPlayerID == lobby.HostID {
-			if len(lobby.Members) >= generation.MinPlayers {
-				drawLine("Press ENTER to start the match")
-			} else {
-				drawLine("Waiting for more players...")
-			}
-		} else {
-			drawLine("Waiting for host to start...")
-		}
-	}
-
-	if game.StatusError != "" {
-		y += 20
-		drawLine(game.StatusError)
-	}
-}
-
 func (game *Game) updateSnatchFeedback(dt time.Duration) {
 	if game.State == nil {
 		return
@@ -758,6 +669,7 @@ func (game *Game) resetSnatchFeedback() {
 
 	game.toastText = ""
 	game.toastRemaining = 0
+	game.lastActiveSwitches = 0
 
 	game.lastToastPhase = gameplay.PhasePuzzle
 	game.lastKeyCarrier = -1
@@ -839,6 +751,29 @@ func (game *Game) playerNameForSlot(slot int) string {
 	return fmt.Sprintf("Player %d", slot+1)
 }
 
+func (game *Game) detectSwitchActivations() []string {
+	var active uint8
+	var activated []string
+
+	for _, receiver := range game.State.World.Switches {
+		if !receiver.Active {
+			continue
+		}
+
+		bit := uint8(1) << receiver.OwnerSlot
+
+		active |= bit
+
+		if game.lastActiveSwitches&bit == 0 {
+			activated = append(activated, game.playerNameForSlot(receiver.OwnerSlot))
+		}
+	}
+
+	game.lastActiveSwitches = active
+
+	return activated
+}
+
 func (game *Game) updateMatchToast(dt time.Duration) {
 	game.toastRemaining = max(0, game.toastRemaining-dt)
 
@@ -848,9 +783,31 @@ func (game *Game) updateMatchToast(dt time.Duration) {
 
 	state := game.State
 
-	if state.Phase == gameplay.PhaseKeyReveal {
-		if game.lastToastPhase != gameplay.PhaseKeyReveal {
-			game.showMatchToast("All switches activated! Find the key and unlock the exit")
+	if state.Phase == gameplay.PhasePuzzle {
+		activated := game.detectSwitchActivations()
+
+		switch len(activated) {
+		case 0:
+
+		case 1:
+			game.showMatchToast(
+				fmt.Sprintf(
+					"%s's switch activated! (%d/%d)",
+					activated[0],
+					state.World.ActiveSwitchCount(),
+					len(state.World.Switches),
+				),
+			)
+
+		default:
+			game.showMatchToast(
+				fmt.Sprintf(
+					"%d switches activated! (%d/%d)",
+					len(activated),
+					state.World.ActiveSwitchCount(),
+					len(state.World.Switches),
+				),
+			)
 		}
 
 		game.lastToastPhase = state.Phase
@@ -888,8 +845,8 @@ func (game *Game) updateMatchToast(dt time.Duration) {
 }
 
 func (game *Game) drawMatchToast(screen *ebiten.Image) {
-	if game.State == nil || (game.State.Phase != gameplay.PhaseKeyRace &&
-		game.State.Phase != gameplay.PhaseKeyReveal) ||
+	if game.State == nil ||
+		game.State.Phase == gameplay.PhaseFinished ||
 		game.toastRemaining <= 0 {
 		return
 	}
