@@ -51,11 +51,16 @@ type Room struct {
 	match   *Match
 	matchID uint64
 
-	commands chan any
-	done     chan struct{}
+	commands        chan any
+	done            chan struct{}
+	generationSlots chan struct{}
+
+	lastActivity time.Time
 }
 
-func newRoom(code string, maxPlayers int) *Room {
+const roomIdleTimeout = 15 * time.Minute
+
+func newRoom(code string, maxPlayers int, generationSlots chan struct{}) *Room {
 	return &Room{
 		code:       code,
 		hostID:     -1,
@@ -64,8 +69,11 @@ func newRoom(code string, maxPlayers int) *Room {
 
 		members: make(map[int]*roomMember),
 
-		commands: make(chan any, 64),
-		done:     make(chan struct{}),
+		commands:        make(chan any, 64),
+		done:            make(chan struct{}),
+		generationSlots: generationSlots,
+
+		lastActivity: time.Now(),
 	}
 }
 
@@ -145,6 +153,7 @@ func (room *Room) returnToLobby(notice string) {
 
 	room.match = nil
 	room.status = protocol.RoomLobby
+	room.lastActivity = time.Now()
 
 	if _, exists := room.members[room.hostID]; !exists {
 		room.hostID = -1
@@ -233,6 +242,7 @@ func (room *Room) handleJoin(command joinCommand) {
 	}
 
 	room.members[playerID] = member
+	room.lastActivity = time.Now()
 
 	if room.hostID == -1 {
 		room.hostID = playerID
@@ -260,6 +270,8 @@ func (room *Room) handleLeave(command leaveCommand) {
 	if member == nil || !member.connected {
 		return
 	}
+
+	room.lastActivity = time.Now()
 
 	member.connected = false
 	close(member.messages)
@@ -326,6 +338,23 @@ func (room *Room) startMatch(playerID int) {
 
 	if len(room.members) < generation.MinPlayers {
 		room.sendError(playerID, "not enough players")
+		return
+	}
+
+	room.lastActivity = time.Now()
+
+	select {
+	case room.generationSlots <- struct{}{}:
+		defer func() {
+			<-room.generationSlots
+		}()
+
+	default:
+		room.sendError(
+			playerID,
+			"Server is busy generating other matches. Try again shortly.",
+		)
+
 		return
 	}
 
@@ -467,6 +496,7 @@ func (room *Room) step() {
 
 	if room.match.state.Phase == gameplay.PhaseFinished {
 		room.status = protocol.RoomResults
+		room.lastActivity = time.Now()
 
 		snapshot := room.match.snapshot()
 
@@ -529,6 +559,17 @@ func (room *Room) Run(ctx context.Context) {
 			}
 
 		case <-ticker.C:
+			if room.status != protocol.RoomPlaying &&
+				time.Since(room.lastActivity) >= roomIdleTimeout {
+
+				fmt.Printf(
+					"Closing inactive room: %s\n",
+					room.code,
+				)
+
+				return
+			}
+
 			room.step()
 		}
 	}

@@ -11,17 +11,36 @@ import (
 	"github.com/Lanka-Vasanth/labyrinth/internal/world/generation"
 )
 
+const (
+	maxRooms                 = 10
+	maxConnections           = 80
+	maxConcurrentGenerations = 2
+)
+
 type RoomManager struct {
 	ctx context.Context
 
 	mu    sync.Mutex
 	rooms map[string]*Room
+
+	connections     chan struct{}
+	generationSlots chan struct{}
 }
 
 func NewRoomManager(ctx context.Context) *RoomManager {
 	return &RoomManager{
 		ctx:   ctx,
 		rooms: make(map[string]*Room),
+
+		connections: make(
+			chan struct{},
+			maxConnections,
+		),
+
+		generationSlots: make(
+			chan struct{},
+			maxConcurrentGenerations,
+		),
 	}
 }
 
@@ -60,6 +79,12 @@ func (manager *RoomManager) Create(
 		return nil, joinResult{}, err
 	}
 
+	if len(manager.rooms) >= maxRooms {
+		return nil, joinResult{}, fmt.Errorf(
+			"Server is at room capacity. Try again later.",
+		)
+	}
+
 	var code string
 
 	for {
@@ -74,7 +99,7 @@ func (manager *RoomManager) Create(
 		}
 	}
 
-	room := newRoom(code, maxPlayers)
+	room := newRoom(code, maxPlayers, manager.generationSlots)
 
 	reply := make(chan joinResult, 1)
 
