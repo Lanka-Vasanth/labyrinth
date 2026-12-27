@@ -15,8 +15,22 @@
         font-style: normal;
         font-display: swap;
       }
+
+      :root {
+        --background: #0c1410;
+        --foreground: #c1dbaa;
+        --secondary: #96af91;
+        --muted: #617c65;
+        --separator: #425c44;
+        --warning: #d88472;
+      }
+
       * {
         box-sizing: border-box;
+      }
+
+      [hidden] {
+        display: none !important;
       }
 
       html,
@@ -25,104 +39,200 @@
         height: 100%;
         margin: 0;
         overflow: hidden;
-        background: #141310;
-        color: #c7bda7;
-        font-family: "VCR MONO", monospace;
+
+        background: var(--background);
+        color: var(--foreground);
+
+        font-family: "VCR Mono", monospace;
+        font-size: 16px;
       }
 
       #menu {
         position: fixed;
         inset: 0;
+        z-index: 10;
+
         display: flex;
         flex-direction: column;
-        justify-content: center;
-        align-items: center;
-        padding: 24px;
-        z-index: 10;
-        background: #141310;
+        align-items: flex-start;
+
+        padding: 40px 6vw;
+        overflow-y: auto;
+
+        background: var(--background);
+      }
+
+      .menu-header {
+        width: 100%;
+
+        padding-bottom: 14px;
+        border-bottom: 1px solid var(--separator);
+
+        font-size: 14px;
+        color: var(--secondary);
+      }
+
+      .menu-content {
+        width: 100%;
+        max-width: 520px;
+
+        margin-block: auto;
+        padding-block: 40px;
       }
 
       h1 {
-        margin: 0 0 32px;
-        font-size: 28px;
-        letter-spacing: 6px;
+        margin: 0 0 48px;
+
+        font-size: clamp(40px, 6vw, 80px);
+        font-weight: normal;
+        line-height: 1;
       }
 
-      form {
-        width: 100%;
-        max-width: 560px;
+      h2 {
+        margin: 0 0 20px;
+
+        font-size: 16px;
+        font-weight: normal;
+        color: var(--secondary);
       }
 
       label {
-        display: block;
-        margin-bottom: 8px;
-        font-size: 12px;
+        font-size: 14px;
+        color: var(--secondary);
       }
 
       input,
       select,
       button {
-        width: 100%;
-        min-height: 42px;
-        padding: 10px 12px;
-        border: 1px solid #736a56;
-        border-radius: 0;
-        background: #22211e;
-        color: #c7bda7;
         font: inherit;
+        color: inherit;
+
+        border: 0;
+        border-radius: 0;
+        background: transparent;
       }
 
-      input:focus,
-      select:focus,
-      button:focus-visible {
-        outline: 2px solid #c7bda7;
-        outline-offset: 2px;
+      input {
+        min-width: 0;
+        padding: 8px 0;
+
+        border-bottom: 1px solid var(--separator);
+        outline: none;
+
+        caret-color: var(--foreground);
+      }
+
+      input:focus {
+        border-bottom-color: var(--foreground);
+      }
+
+      input::placeholder {
+        color: var(--muted);
+      }
+
+      select {
+        padding: 8px 4px;
+        cursor: pointer;
+      }
+
+      select option {
+        color: var(--foreground);
+        background: var(--background);
       }
 
       button {
-        cursor: pointer;
+        display: block;
+
+        padding: 8px 0;
         margin-top: 16px;
+
+        cursor: pointer;
+        text-align: left;
       }
 
-      button:hover {
-        background: #39352c;
+      button:hover:not(:disabled),
+      button:focus-visible {
+        color: var(--background);
+        background: var(--foreground);
+        outline: none;
       }
 
       button:disabled {
-        opacity: 0.5;
-        cursor: wait;
+        color: var(--muted);
+        cursor: not-allowed;
       }
 
-      .options {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 16px;
-        margin-top: 20px;
+      button,
+      input,
+      select {
+        touch-action: manipulation;
       }
 
-      .panel {
-        padding: 16px;
-        border: 1px solid #736a56;
+      input:focus-visible,
+      select:focus-visible {
+        outline: 1px solid var(--secondary);
+        outline-offset: 4px;
       }
 
-      h2 {
-        font-size: 15px;
-        margin: 0 0 18px;
+      .name-field {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+
+        margin-bottom: 40px;
+      }
+
+      .room-section {
+        margin-bottom: 32px;
+      }
+
+      .field {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 24px;
+      }
+
+      #room-code {
+        width: 120px;
+        text-transform: uppercase;
+        letter-spacing: 2px;
       }
 
       #status {
-        margin-top: 20px;
-        font-size: 13px;
-        text-align: center;
+        margin-top: 24px;
+        min-height: 20px;
+
+        color: var(--secondary);
+        font-size: 14px;
+        line-height: 1.5;
       }
 
-      #reload {
-        max-width: 220px;
+      .menu-footer {
+        width: 100%;
+        padding-top: 14px;
+
+        border-top: 1px solid var(--separator);
+
+        font-size: 12px;
+        color: var(--secondary);
       }
 
-      @media (max-width: 480px) {
-        .options {
-          grid-template-columns: 1fr;
+      @media (max-width: 600px) {
+        #menu {
+          padding: 24px;
+        }
+
+        h1 {
+          margin-bottom: 32px;
+        }
+
+        .menu-content {
+          padding-block: 32px;
+        }
+
+        .field {
+          gap: 12px;
         }
       }
     </style>
@@ -130,58 +240,73 @@
 
   <body>
     <div id="menu">
-      <h1>LABYRINTH</h1>
+      <header class="menu-header">LABYRINTH / CONNECTION TERMINAL</header>
 
-      <form id="room-form">
-        <label for="username">Player name</label>
+      <main class="menu-content">
+        <h1>LABYRINTH</h1>
 
-        <input
-          id="username"
-          type="text"
-          maxlength="20"
-          placeholder="Enter your name"
-          autocomplete="off"
-          required
-        />
-
-        <div class="options">
-          <section class="panel">
-            <h2>Create room</h2>
-
-            <label for="players">Player capacity</label>
-
-            <select id="players">
-              <option value="2">2 players</option>
-              <option value="3" selected>3 players</option>
-              <option value="4">4 players</option>
-              <option value="5">5 players</option>
-              <option value="6">6 players</option>
-            </select>
-
-            <button type="submit" value="create">Create room</button>
-          </section>
-
-          <section class="panel">
-            <h2>Join room</h2>
-
-            <label for="room-code">Room code</label>
+        <form id="room-form">
+          <div class="name-field">
+            <label for="username"> PLAYER NAME </label>
 
             <input
-              id="room-code"
+              id="username"
               type="text"
-              maxlength="6"
-              placeholder="ABC123"
+              maxlength="20"
+              placeholder="Enter your name"
               autocomplete="off"
+              required
             />
+          </div>
 
-            <button type="submit" value="join">Join room</button>
+          <section class="room-section">
+            <h2>CREATE ROOM</h2>
+
+            <div class="field">
+              <label for="players"> PLAYER CAPACITY </label>
+
+              <select id="players">
+                <option value="2">02</option>
+                <option value="3" selected>03</option>
+                <option value="4">04</option>
+                <option value="5">05</option>
+                <option value="6">06</option>
+              </select>
+            </div>
+
+            <button type="submit" value="create">&gt; CREATE ROOM</button>
           </section>
-        </div>
-      </form>
 
-      <div id="status" role="status"></div>
+          <section class="room-section">
+            <h2>JOIN ROOM</h2>
 
-      <button id="reload" type="button" hidden>Return to main menu</button>
+            <div class="field">
+              <label for="room-code"> ROOM CODE </label>
+
+              <input
+                id="room-code"
+                type="text"
+                maxlength="6"
+                placeholder="______"
+                autocomplete="off"
+                spellcheck="false"
+              />
+            </div>
+
+            <button type="submit" value="join">&gt; JOIN ROOM</button>
+          </section>
+        </form>
+
+        <div id="status" role="status"></div>
+
+        <button id="reload" type="button" hidden>
+          &gt; RETURN TO MAIN MENU
+        </button>
+      </main>
+
+      <footer class="menu-footer" hidden>
+        <!-- Developer logo and name go here later. -->
+      </footer>
     </div>
 
     <script src="wasm_exec.js"></script>
