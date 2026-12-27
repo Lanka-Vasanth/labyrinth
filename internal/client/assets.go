@@ -43,6 +43,10 @@ type spriteSet struct {
 	monkey [len(spawnColors)][monkeyRows][monkeyColumns]*ebiten.Image
 
 	props map[world.PropKind]*ebiten.Image
+
+	menuBackground *ebiten.Image
+	menuLogo       *ebiten.Image
+	menuSignature  *ebiten.Image
 }
 
 func decodeSprite(name string, width int, height int) (image.Image, error) {
@@ -228,6 +232,26 @@ func loadSprites() (*spriteSet, error) {
 		}
 
 		sprites.props[kind] = img
+	}
+
+	for _, asset := range []struct {
+		name          string
+		width, height int
+		dst           **ebiten.Image
+	}{
+		{"menu_background.png", 640, 400, &sprites.menuBackground},
+		{"logo_white_128.png", 32, 32, &sprites.menuLogo},
+	} {
+		img, err := loadSprite(
+			asset.name,
+			asset.width,
+			asset.height,
+		)
+		if err != nil {
+			return nil, err
+		}
+
+		*asset.dst = img
 	}
 
 	return sprites, nil

@@ -28,6 +28,9 @@ build-web:
 	cp web/index.html $(WEB_DIR)/
 	mkdir -p $(WEB_DIR)/fonts
 	cp internal/client/assets/fonts/* $(WEB_DIR)/fonts/
+	mkdir -p $(WEB_DIR)/assets
+	cp internal/client/assets/menu_background.png $(WEB_DIR)/assets/
+	cp internal/client/assets/logo.png $(WEB_DIR)/assets/
 
 run-web: build-web
 	go run ./cmd/server

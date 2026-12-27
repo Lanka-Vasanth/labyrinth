@@ -110,6 +110,14 @@ func (game *Game) lobbyCanStart() bool {
 func (game *Game) drawLobby(screen *ebiten.Image) {
 	screen.Fill(lobbyBackground)
 
+	drawUISprite(
+		screen,
+		game.sprites.menuBackground,
+		0, 0,
+		ScreenWidth,
+		ScreenHeight,
+	)
+
 	drawText(
 		screen,
 		"CONNECTION TERMINAL / LOBBY",
@@ -186,9 +194,25 @@ func (game *Game) drawLobby(screen *ebiten.Image) {
 	drawText(
 		screen,
 		shortcuts,
-		lobbyX, ScreenHeight-48,
+		lobbyX, ScreenHeight-100,
 		14,
 		lobbySecondary,
+	)
+
+	drawUISprite(
+		screen,
+		game.sprites.menuLogo,
+		lobbyX, ScreenHeight-52,
+		32, 32,
+	)
+
+	drawSignature(
+		screen,
+		"Your Name",
+		lobbyX+44,
+		ScreenHeight-48,
+		24,
+		lobbyForeground,
 	)
 }
 

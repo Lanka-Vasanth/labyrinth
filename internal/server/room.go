@@ -196,9 +196,9 @@ func (room *Room) handleJoin(command joinCommand) {
 
 	username := strings.TrimSpace(command.username)
 
-	if username == "" || len([]rune(username)) > 20 {
+	if username == "" || len([]rune(username)) > 12 {
 		command.reply <- joinResult{
-			err: fmt.Errorf("username must contain 1-20 characters"),
+			err: fmt.Errorf("username must contain 1-12 characters"),
 		}
 
 		return

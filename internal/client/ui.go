@@ -12,22 +12,38 @@ import (
 )
 
 var (
-	uiBackground = color.RGBA{25, 22, 20, 255}
-	uiInset      = color.RGBA{17, 16, 15, 255}
-	uiBorder     = color.RGBA{138, 125, 103, 255}
-	uiMuted      = color.RGBA{75, 69, 58, 255}
-	uiActive     = color.RGBA{158, 185, 128, 255}
-	uiWarning    = color.RGBA{220, 105, 90, 255}
+	uiBackground = color.RGBA{12, 20, 16, 255}
+	uiInset      = color.RGBA{10, 16, 12, 255}
+	uiBorder     = color.RGBA{66, 92, 68, 255}
+	uiMuted      = color.RGBA{97, 124, 101, 255}
+	uiActive     = color.RGBA{193, 219, 170, 255}
+	uiWarning    = color.RGBA{216, 132, 114, 255}
 )
 
 //go:embed assets/fonts/VCR_MONO.ttf
 var uiFontData []byte
 
-var uiFontSource *text.GoTextFaceSource
+//go:embed assets/fonts/amsterdam.ttf
+var signatureFontData []byte
+
+var (
+	uiFontSource        *text.GoTextFaceSource
+	signatureFontSource *text.GoTextFaceSource
+)
 
 const UILabelSize = 12.0
 
-var uiTextColor = color.RGBA{228, 229, 213, 255}
+var uiTextColor = color.RGBA{193, 219, 170, 255}
+
+func fillPanel(screen *ebiten.Image, x, y, width, height float32) {
+	vector.FillRect(
+		screen,
+		x, y,
+		width, height,
+		uiBackground,
+		false,
+	)
+}
 
 func loadUIFont() error {
 	if uiFontSource != nil {
@@ -40,6 +56,15 @@ func loadUIFont() error {
 	}
 
 	uiFontSource = source
+
+	signatureSource, err := text.NewGoTextFaceSource(
+		bytes.NewReader(signatureFontData),
+	)
+	if err != nil {
+		return err
+	}
+
+	signatureFontSource = signatureSource
 
 	return nil
 }
@@ -65,17 +90,8 @@ func drawText(
 	text.Draw(screen, value, face, options)
 }
 
-func drawPanel(screen *ebiten.Image, x float32, y float32, width float32, height float32) {
-	vector.FillRect(
-		screen,
-		x,
-		y,
-		width,
-		height,
-		uiBackground,
-		false,
-	)
-
+func drawPanel(screen *ebiten.Image, x, y, width, height float32) {
+	fillPanel(screen, x, y, width, height)
 	drawBorder(screen, x, y, width, height)
 }
 
@@ -129,4 +145,47 @@ func measureText(
 		face,
 		size*1.25,
 	)
+}
+
+func drawUISprite(
+	screen *ebiten.Image,
+	sprite *ebiten.Image,
+	x, y, width, height float32,
+) {
+	if sprite == nil {
+		return
+	}
+
+	bounds := sprite.Bounds()
+
+	options := &ebiten.DrawImageOptions{}
+
+	options.GeoM.Scale(
+		float64(width)/float64(bounds.Dx()),
+		float64(height)/float64(bounds.Dy()),
+	)
+
+	options.GeoM.Translate(float64(x), float64(y))
+
+	options.Filter = ebiten.FilterNearest
+
+	screen.DrawImage(sprite, options)
+}
+
+func drawSignature(
+	screen *ebiten.Image,
+	value string,
+	x, y, size float64,
+	clr color.Color,
+) {
+	face := &text.GoTextFace{
+		Source: signatureFontSource,
+		Size:   size,
+	}
+
+	options := &text.DrawOptions{}
+	options.GeoM.Translate(x, y)
+	options.ColorScale.ScaleWithColor(clr)
+
+	text.Draw(screen, value, face, options)
 }

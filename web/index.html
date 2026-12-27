@@ -16,6 +16,14 @@
         font-display: swap;
       }
 
+      @font-face {
+        font-family: "Signature";
+        src: url("fonts/amsterdam.ttf") format("truetype");
+        font-weight: normal;
+        font-style: normal;
+        font-display: swap;
+      }
+
       :root {
         --background: #0c1410;
         --foreground: #c1dbaa;
@@ -60,6 +68,11 @@
         overflow-y: auto;
 
         background: var(--background);
+        background-image: url("assets/menu_background.png");
+        background-size: cover;
+        background-position: center;
+        background-repeat: no-repeat;
+        image-rendering: pixelated;
       }
 
       .menu-header {
@@ -214,13 +227,26 @@
       }
 
       .menu-footer {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+
         width: 100%;
         padding-top: 14px;
+      }
 
-        border-top: 1px solid var(--separator);
+      .developer-logo {
+        width: 32px;
+        height: 32px;
+        object-fit: contain;
+        image-rendering: auto;
+      }
 
-        font-size: 12px;
-        color: var(--secondary);
+      .developer-signature {
+        font-family: "Signature", sans-serif;
+        font-size: 24px;
+        color: var(--foreground);
+        line-height: 1;
       }
 
       @media (max-width: 600px) {
@@ -257,7 +283,7 @@
             <input
               id="username"
               type="text"
-              maxlength="20"
+              maxlength="12"
               placeholder="Enter your name"
               autocomplete="off"
               required
@@ -310,7 +336,15 @@
       </main>
 
       <footer class="menu-footer" hidden>
-        <!-- Developer logo and name go here later. -->
+        <footer class="menu-footer">
+          <img
+            src="assets/logo.png"
+            class="developer-logo"
+            alt="Developer logo"
+          />
+
+          <span class="developer-signature"> Penup Studios</span>
+        </footer>
       </footer>
     </div>
 
