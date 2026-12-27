@@ -66,6 +66,14 @@ type Game struct {
 }
 
 func NewOnlineGame(url string, request protocol.ClientMessage) (*Game, error) {
+	game, err := newGame(nil)
+	if err != nil {
+		return nil, fmt.Errorf(
+			"initialize client: %w",
+			err,
+		)
+	}
+
 	network, err := Connect(url)
 	if err != nil {
 		return nil, err
@@ -73,13 +81,8 @@ func NewOnlineGame(url string, request protocol.ClientMessage) (*Game, error) {
 
 	if !network.Send(request) {
 		network.Close()
-		return nil, fmt.Errorf("could not send room request")
-	}
 
-	game, err := newGame(nil)
-	if err != nil {
-		network.Close()
-		return nil, err
+		return nil, fmt.Errorf("could not send room request")
 	}
 
 	game.Network = network
@@ -808,6 +811,30 @@ func (game *Game) updateMatchToast(dt time.Duration) {
 					len(state.World.Switches),
 				),
 			)
+		}
+
+		game.lastToastPhase = state.Phase
+		game.keyWasCarried = false
+
+		return
+	}
+
+	if state.Phase == gameplay.PhaseKeyReveal {
+		activated := game.detectSwitchActivations()
+
+		if game.lastToastPhase != gameplay.PhaseKeyReveal {
+			if len(activated) == 1 {
+				game.showMatchToast(
+					fmt.Sprintf(
+						"%s's switch activated! Find the key.",
+						activated[0],
+					),
+				)
+			} else {
+				game.showMatchToast(
+					"All switches activated! Find the key and unlock the exit",
+				)
+			}
 		}
 
 		game.lastToastPhase = state.Phase

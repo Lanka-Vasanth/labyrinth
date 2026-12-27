@@ -46,7 +46,6 @@ type spriteSet struct {
 
 	menuBackground *ebiten.Image
 	menuLogo       *ebiten.Image
-	menuSignature  *ebiten.Image
 }
 
 func decodeSprite(name string, width int, height int) (image.Image, error) {
@@ -240,7 +239,7 @@ func loadSprites() (*spriteSet, error) {
 		dst           **ebiten.Image
 	}{
 		{"menu_background.png", 640, 400, &sprites.menuBackground},
-		{"logo_white_128.png", 32, 32, &sprites.menuLogo},
+		{"logo.png", 128, 128, &sprites.menuLogo},
 	} {
 		img, err := loadSprite(
 			asset.name,

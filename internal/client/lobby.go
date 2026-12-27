@@ -208,7 +208,7 @@ func (game *Game) drawLobby(screen *ebiten.Image) {
 
 	drawSignature(
 		screen,
-		"Your Name",
+		"Penup Studios",
 		lobbyX+44,
 		ScreenHeight-48,
 		24,
@@ -394,7 +394,10 @@ func (game *Game) updateLobby() error {
 
 	select {
 	case <-game.Network.Done():
-		game.StatusError = "Disconnected from server."
+		if game.Lobby != nil || game.StatusError == "" {
+			game.StatusError = "Disconnected from server."
+		}
+
 		return nil
 
 	default:
