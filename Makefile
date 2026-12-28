@@ -2,7 +2,7 @@ APP := labyrinth
 BUILD_DIR := bin
 WEB_DIR := $(BUILD_DIR)/web
 
-.PHONY: run build test fmt vet tidy clean run-server build-server run-online build-web run-web
+.PHONY: run build test fmt vet tidy clean run-server build-server run-online build-web run-web build-prod
 
 run:
 	go run ./cmd/client
@@ -31,6 +31,13 @@ build-web:
 	mkdir -p $(WEB_DIR)/assets
 	cp internal/client/assets/menu_background.png $(WEB_DIR)/assets/
 	cp internal/client/assets/logo.png $(WEB_DIR)/assets/
+
+build-prod: build-web
+	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
+		-trimpath \
+		-ldflags="-s -w" \
+		-o $(BUILD_DIR)/$(APP)-server-linux-amd64 \
+		./cmd/server
 
 run-web: build-web
 	go run ./cmd/server
