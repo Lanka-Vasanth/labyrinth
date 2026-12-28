@@ -14,7 +14,7 @@ import (
 const (
 	maxRooms                 = 10
 	maxConnections           = 80
-	maxConcurrentGenerations = 2
+	maxConcurrentGenerations = 1
 )
 
 type RoomManager struct {
