@@ -137,7 +137,7 @@ func (game *Game) drawLobby(screen *ebiten.Image) {
 
 	drawText(
 		screen,
-		"LABYRINTH",
+		"MONKEY BUSINESS",
 		lobbyX, 116,
 		64,
 		lobbyForeground,

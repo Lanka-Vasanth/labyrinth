@@ -54,7 +54,7 @@ func main() {
 	}
 
 	ebiten.SetWindowSize(1280, 800)
-	ebiten.SetWindowTitle("LABYRINTH")
+	ebiten.SetWindowTitle("Monkey Business")
 
 	if err := ebiten.RunGame(game); err != nil {
 		log.Fatal(err)

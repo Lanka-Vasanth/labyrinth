@@ -48,7 +48,7 @@ func main() {
 
 	go func() {
 		log.Printf(
-			"Labyrinth server listening on %s",
+			"Monkey Business server listening on %s",
 			httpServer.Addr,
 		)
 
@@ -77,5 +77,5 @@ func main() {
 		log.Printf("HTTP shutdown error: %v", err)
 	}
 
-	log.Println("Labyrinth server stopped")
+	log.Println("Monkey Business server stopped")
 }

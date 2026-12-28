@@ -87,10 +87,56 @@
 
       .menu-content {
         width: 100%;
-        max-width: 520px;
+        max-width: 1120px;
 
         margin-block: auto;
         padding-block: 40px;
+      }
+
+      .menu-columns {
+        display: grid;
+        grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
+        align-items: start;
+        gap: 64px;
+      }
+
+      .how-to-play {
+        max-width: 560px;
+        padding-left: 40px;
+        border-left: 1px solid var(--separator);
+
+        font-size: 14px;
+        line-height: 1.6;
+        color: var(--secondary);
+      }
+
+      .how-to-play h3 {
+        margin: 24px 0 8px;
+
+        font-size: 16px;
+        font-weight: normal;
+        color: var(--foreground);
+      }
+
+      .how-to-play p {
+        margin: 0 0 12px;
+      }
+
+      .controls-list {
+        display: grid;
+        grid-template-columns: max-content 1fr;
+        column-gap: 24px;
+        row-gap: 4px;
+
+        margin: 0;
+      }
+
+      .controls-list dt {
+        color: var(--foreground);
+      }
+
+      .controls-list dd {
+        margin: 0;
       }
 
       h1 {
@@ -249,6 +295,23 @@
         line-height: 1;
       }
 
+      @media (max-width: 900px) {
+        .menu-columns {
+          grid-template-columns: 1fr;
+          gap: 32px;
+        }
+
+        .how-to-play {
+          max-width: 100%;
+
+          padding-left: 0;
+          padding-top: 24px;
+
+          border-left: 0;
+          border-top: 1px solid var(--separator);
+        }
+      }
+
       @media (max-width: 600px) {
         #menu {
           padding: 24px;
@@ -276,63 +339,120 @@
       <main class="menu-content">
         <h1>MONKEY BUSINESS</h1>
 
-        <form id="room-form">
-          <div class="name-field">
-            <label for="username"> PLAYER NAME </label>
+        <div class="menu-columns">
+          <div>
+            <form id="room-form">
+              <div class="name-field">
+                <label for="username">PLAYER NAME</label>
 
-            <input
-              id="username"
-              type="text"
-              maxlength="12"
-              placeholder="Enter your name"
-              autocomplete="off"
-              required
-            />
+                <input
+                  id="username"
+                  type="text"
+                  maxlength="12"
+                  placeholder="Enter your name"
+                  autocomplete="off"
+                  required
+                />
+              </div>
+
+              <section class="room-section">
+                <h2>ROOM CREATION</h2>
+
+                <div class="field">
+                  <label for="players">PLAYER CAPACITY</label>
+
+                  <select id="players">
+                    <option value="2">02</option>
+                    <option value="3" selected>03</option>
+                    <option value="4">04</option>
+                    <option value="5">05</option>
+                    <option value="6">06</option>
+                  </select>
+                </div>
+
+                <button type="submit" value="create">&gt; CREATE GAME</button>
+              </section>
+
+              <section class="room-section">
+                <h2>JOIN A ROOM</h2>
+
+                <div class="field">
+                  <label for="room-code">ROOM CODE</label>
+
+                  <input
+                    id="room-code"
+                    type="text"
+                    maxlength="6"
+                    placeholder="______"
+                    autocomplete="off"
+                    spellcheck="false"
+                  />
+                </div>
+
+                <button type="submit" value="join">&gt; JOIN</button>
+              </section>
+            </form>
+
+            <div id="status" role="status"></div>
+
+            <button id="reload" type="button" hidden>
+              &gt; RETURN TO MAIN MENU
+            </button>
           </div>
 
-          <section class="room-section">
-            <h2>ROOM CREATION</h2>
+          <section class="how-to-play">
+            <h2>HOW TO PLAY</h2>
 
-            <div class="field">
-              <label for="players"> PLAYER CAPACITY </label>
+            <p>
+              You are a monkey trying to escape an abadndoned laboratory. Work
+              together to unlock the exit, then compete to be the first to
+              escape. You have 10 minutes.
+            </p>
 
-              <select id="players">
-                <option value="2">02</option>
-                <option value="3" selected>03</option>
-                <option value="4">04</option>
-                <option value="5">05</option>
-                <option value="6">06</option>
-              </select>
-            </div>
+            <h3>PHASE 1 - PUZZLE</h3>
 
-            <button type="submit" value="create">&gt; CREATE GAME</button>
+            <p>
+              Insert your battery into a laser emitter. Rotate the emitter and
+              mirrors to guide the light towards the switch matching your
+              colour.
+            </p>
+
+            <p>
+              Activated switches remain active. Once all switches are activated,
+              the location of the exit key is revealed to everyone.
+            </p>
+
+            <h3>PHASE 2 - KEY RACE</h3>
+
+            <p>
+              Find the key or snatch it by intercepting the player carrying it.
+              Reach the exit with the key and interact to unlock it and escape.
+            </p>
+
+            <p>The first player to escape wins.</p>
+
+            <h3>CONTROLS</h3>
+
+            <dl class="controls-list">
+              <dt>WASD / ARROWS</dt>
+              <dd>Move</dd>
+
+              <dt>E</dt>
+              <dd>Interact/Pick Up/Place Battery</dd>
+
+              <dt>R</dt>
+              <dd>Rotate emitter or mirror</dd>
+
+              <dt>Q</dt>
+              <dd>Place directional marker</dd>
+            </dl>
+
+            <p style="margin-top: 12px">
+              You have eight markers to help navigate the maze. Interact with
+              your placed markers to retrieve them.
+            </p>
           </section>
-
-          <section class="room-section">
-            <h2>JOIN A ROOM</h2>
-
-            <div class="field">
-              <label for="room-code"> ROOM CODE </label>
-
-              <input
-                id="room-code"
-                type="text"
-                maxlength="6"
-                placeholder="______"
-                autocomplete="off"
-                spellcheck="false"
-              />
-            </div>
-
-            <button type="submit" value="join">&gt; JOIN GAME</button>
-          </section>
-        </form>
-
-        <div id="status" role="status"></div>
-
-        <button id="reload" type="button" hidden>
-          &gt; RETURN TO MAIN MENU
-        </button>
+        </div>
       </main>
 
       <footer class="menu-footer">
