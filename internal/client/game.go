@@ -613,26 +613,30 @@ func (game *Game) applySnapshot(snapshot protocol.Snapshot) {
 	state.LastSnatchFrom = snapshot.LastSnatchFrom
 	state.LastSnatchTo = snapshot.LastSnatchTo
 
-	players := make([]*gameplay.Player, 0, len(snapshot.Players))
+	if len(state.Players) != len(snapshot.Players) {
+		state.Players = make([]*gameplay.Player, len(snapshot.Players))
+	}
 
 	for i, player := range snapshot.Players {
-		players = append(
-			players,
-			&gameplay.Player{
-				ID:     player.ID,
-				Slot:   player.Slot,
-				X:      player.X,
-				Y:      player.Y,
-				Facing: player.Facing,
-			},
-		)
+		existing := state.Players[i]
+
+		if existing == nil || existing.ID != player.ID {
+			existing = &gameplay.Player{}
+			state.Players[i] = existing
+		}
+
+		*existing = gameplay.Player{
+			ID:     player.ID,
+			Slot:   player.Slot,
+			X:      player.X,
+			Y:      player.Y,
+			Facing: player.Facing,
+		}
 
 		if player.ID == game.LocalPlayerID {
 			game.LocalPlayerIndex = i
 		}
 	}
-
-	state.Players = players
 }
 
 func (game *Game) updateSnatchFeedback(dt time.Duration) {
