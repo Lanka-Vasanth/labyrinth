@@ -3,6 +3,7 @@ package client
 import (
 	"fmt"
 	"image/color"
+	"slices"
 	"time"
 
 	"github.com/Lanka-Vasanth/labyrinth/internal/gameplay"
@@ -577,6 +578,13 @@ func (game *Game) applySnapshot(snapshot protocol.Snapshot) {
 
 	state := game.State
 
+	beamsChanged := state.Phase != snapshot.Phase ||
+		!slices.Equal(state.World.Emitters, snapshot.Emitters) ||
+		!slices.Equal(state.World.Mirrors, snapshot.Mirrors) ||
+		!slices.Equal(state.World.Batteries, snapshot.Batteries) ||
+		!slices.Equal(state.World.Switches, snapshot.Switches) ||
+		state.World.Exit.Position != snapshot.Exit.Position
+
 	state.Phase = snapshot.Phase
 	state.TimeRemaining = snapshot.TimeRemaining
 	state.KeyRevealRemaining = snapshot.KeyRevealRemaining
@@ -592,7 +600,9 @@ func (game *Game) applySnapshot(snapshot protocol.Snapshot) {
 	if state.Phase == gameplay.PhasePuzzle ||
 		state.Phase == gameplay.PhaseKeyReveal {
 
-		state.Beams = state.World.TraceActiveEmitters().Segments
+		if beamsChanged {
+			state.Beams = state.World.TraceActiveEmitters().Segments
+		}
 	} else {
 		state.Beams = nil
 	}
