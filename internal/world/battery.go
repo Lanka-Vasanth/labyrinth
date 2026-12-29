@@ -12,6 +12,9 @@ type Battery struct {
 	OwnerSlot int
 	Location  BatteryLocation
 	Position  Position
+
+	ReplacementCount   uint64 `json:",omitempty"`
+	LastReplacedBySlot int    `json:",omitempty"`
 }
 
 func (world *World) BatteryForSlot(slot int) *Battery {

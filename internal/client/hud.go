@@ -515,6 +515,8 @@ func drawOpticalControls(
 		case battery != nil:
 			if battery.OwnerSlot == player.Slot {
 				firstLine = "E - Retrieve battery"
+			} else if owned != nil && owned.Location == world.BatteryCarried {
+				firstLine = "E - Replace battery"
 			} else {
 				firstLine = "Emitter occupied"
 			}

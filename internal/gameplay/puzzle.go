@@ -56,11 +56,7 @@ func (state *State) interactEmitter(player *Player, emitter *world.Emitter) bool
 
 	inserted := state.World.InsertedBatteryAt(emitter.Position)
 
-	if inserted != nil {
-		if inserted.OwnerSlot != player.Slot {
-			return false
-		}
-
+	if inserted != nil && inserted.OwnerSlot == player.Slot {
 		inserted.Location = world.BatteryCarried
 		inserted.Position = world.Position{}
 
@@ -71,6 +67,14 @@ func (state *State) interactEmitter(player *Player, emitter *world.Emitter) bool
 
 	if battery.Location != world.BatteryCarried {
 		return false
+	}
+
+	if inserted != nil {
+		inserted.Location = world.BatteryCarried
+		inserted.Position = world.Position{}
+
+		inserted.ReplacementCount++
+		inserted.LastReplacedBySlot = player.Slot
 	}
 
 	battery.Location = world.BatteryInserted

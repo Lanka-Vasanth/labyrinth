@@ -43,7 +43,8 @@ type Game struct {
 	toastRemaining time.Duration
 	toastImage     *ebiten.Image
 
-	lastActiveSwitches uint8
+	lastActiveSwitches      uint8
+	lastBatteryReplacements [generation.MaxPlayers]uint64
 
 	lastToastPhase gameplay.Phase
 	lastKeyCarrier int
@@ -673,6 +674,7 @@ func (game *Game) resetSnatchFeedback() {
 	game.toastText = ""
 	game.toastRemaining = 0
 	game.lastActiveSwitches = 0
+	game.lastBatteryReplacements = [generation.MaxPlayers]uint64{}
 
 	game.lastToastPhase = gameplay.PhasePuzzle
 	game.lastKeyCarrier = -1
@@ -777,6 +779,39 @@ func (game *Game) detectSwitchActivations() []string {
 	return activated
 }
 
+func (game *Game) detectBatteryReplacement() string {
+	state := game.State
+
+	if state == nil ||
+		game.LocalPlayerIndex < 0 ||
+		game.LocalPlayerIndex >= len(state.Players) {
+		return ""
+	}
+
+	localSlot := state.Players[game.LocalPlayerIndex].Slot
+	message := ""
+
+	for _, battery := range state.World.Batteries {
+		slot := battery.OwnerSlot
+
+		if slot < 0 || slot >= len(game.lastBatteryReplacements) {
+			continue
+		}
+
+		previous := game.lastBatteryReplacements[slot]
+		game.lastBatteryReplacements[slot] = battery.ReplacementCount
+
+		if slot == localSlot && battery.ReplacementCount > previous {
+			message = fmt.Sprintf(
+				"%s replaced your battery!",
+				game.playerNameForSlot(battery.LastReplacedBySlot),
+			)
+		}
+	}
+
+	return message
+}
+
 func (game *Game) updateMatchToast(dt time.Duration) {
 	game.toastRemaining = max(0, game.toastRemaining-dt)
 
@@ -785,6 +820,7 @@ func (game *Game) updateMatchToast(dt time.Duration) {
 	}
 
 	state := game.State
+	replacement := game.detectBatteryReplacement()
 
 	if state.Phase == gameplay.PhasePuzzle {
 		activated := game.detectSwitchActivations()
@@ -813,6 +849,18 @@ func (game *Game) updateMatchToast(dt time.Duration) {
 			)
 		}
 
+		if replacement != "" {
+			if len(activated) > 0 {
+				replacement = fmt.Sprintf(
+					"Battery replaced! (%d/%d switches)",
+					state.World.ActiveSwitchCount(),
+					len(state.World.Switches),
+				)
+			}
+
+			game.showMatchToast(replacement)
+		}
+
 		game.lastToastPhase = state.Phase
 		game.keyWasCarried = false
 
@@ -835,6 +883,10 @@ func (game *Game) updateMatchToast(dt time.Duration) {
 					"All switches activated! Find the key and unlock the exit",
 				)
 			}
+		}
+
+		if replacement != "" {
+			game.showMatchToast("Battery replaced! Find the key.")
 		}
 
 		game.lastToastPhase = state.Phase
