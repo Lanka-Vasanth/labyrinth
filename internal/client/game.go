@@ -34,6 +34,8 @@ type Game struct {
 
 	playerVisuals map[int]*playerVisual
 	visualState   *gameplay.State
+	visualPhase   gameplay.Phase
+	visualTick    float64
 
 	Network       *Network
 	Lobby         *protocol.LobbyState

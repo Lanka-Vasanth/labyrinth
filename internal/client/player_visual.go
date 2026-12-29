@@ -21,17 +21,21 @@ const (
 
 	monkeyWalkGracePeriod = 80 * time.Millisecond
 
-	playerInterpolationTicks = 3
+	playerInterpolationDelayTicks  = 6
+	playerInterpolationMaxLagTicks = 18
 )
+
+type playerPositionSample struct {
+	tick uint64
+	x    float64
+	y    float64
+}
 
 type playerVisual struct {
 	x float64
 	y float64
 
-	targetX float64
-	targetY float64
-
-	remainingTicks int
+	samples []playerPositionSample
 
 	row   int
 	frame int
@@ -57,18 +61,89 @@ func playerRenderPosition(player *gameplay.Player, visuals map[int]*playerVisual
 	return player.X, player.Y
 }
 
-func (game *Game) updatePlayerVisuals() {
-	if game.visualState != game.State {
-		game.visualState = game.State
-		game.playerVisuals = nil
+func (visual *playerVisual) interpolatePosition(tick uint64, renderTick float64, x, y float64) {
+	samples := visual.samples
+
+	if len(samples) == 0 ||
+		tick > samples[len(samples)-1].tick {
+
+		samples = append(samples, playerPositionSample{
+			tick: tick,
+			x:    x,
+			y:    y,
+		})
 	}
 
-	if game.State == nil {
+	discard := 0
+
+	for discard+1 < len(samples) && float64(samples[discard+1].tick) <= renderTick {
+		discard++
+	}
+
+	if discard > 0 {
+		copy(samples, samples[discard:])
+		samples = samples[:len(samples)-discard]
+	}
+
+	visual.samples = samples
+
+	first := samples[0]
+
+	if len(samples) == 1 ||
+		renderTick <= float64(first.tick) {
+
+		visual.x = first.x
+		visual.y = first.y
 		return
+	}
+
+	second := samples[1]
+
+	alpha := (renderTick - float64(first.tick)) / float64(second.tick-first.tick)
+
+	alpha = max(0.0, min(1.0, alpha))
+
+	visual.x = first.x + (second.x-first.x)*alpha
+	visual.y = first.y + (second.y-first.y)*alpha
+}
+
+func (game *Game) updatePlayerVisuals() {
+	if game.State == nil {
+		game.visualState = nil
+		game.playerVisuals = nil
+		return
+	}
+
+	if game.visualState != game.State || game.visualPhase != game.State.Phase {
+
+		game.visualState = game.State
+		game.visualPhase = game.State.Phase
+		game.playerVisuals = nil
+
+		game.visualTick = float64(game.lastTick) - playerInterpolationDelayTicks
 	}
 
 	if game.playerVisuals == nil {
 		game.playerVisuals = make(map[int]*playerVisual)
+	}
+
+	if game.Network != nil && game.State.Phase.Playable() {
+		latestTick := float64(game.lastTick)
+		lead := latestTick - game.visualTick
+
+		if lead > playerInterpolationMaxLagTicks {
+			game.visualTick = latestTick - playerInterpolationDelayTicks
+		} else {
+			step := 1.0
+
+			if lead > playerInterpolationDelayTicks+3 {
+				step = 1.15
+			} else if lead < playerInterpolationDelayTicks-2 {
+				step = 0.85
+			}
+
+			game.visualTick = min(latestTick, game.visualTick+step)
+		}
 	}
 
 	for _, player := range game.State.Players {
@@ -76,11 +151,9 @@ func (game *Game) updatePlayerVisuals() {
 
 		if visual == nil {
 			visual = &playerVisual{
-				x:       player.X,
-				y:       player.Y,
-				targetX: player.X,
-				targetY: player.Y,
-				row:     monkeyIdleRow(player.Facing),
+				x:   player.X,
+				y:   player.Y,
+				row: monkeyIdleRow(player.Facing),
 			}
 
 			game.playerVisuals[player.ID] = visual
@@ -89,34 +162,18 @@ func (game *Game) updatePlayerVisuals() {
 		previousX := visual.x
 		previousY := visual.y
 
-		if game.Network == nil || game.State.Phase == gameplay.PhaseFinished {
+		if game.Network == nil || !game.State.Phase.Playable() {
 
 			visual.x = player.X
 			visual.y = player.Y
-
-			visual.targetX = player.X
-			visual.targetY = player.Y
-
-			visual.remainingTicks = 0
+			visual.samples = nil
 		} else {
-			if player.X != visual.targetX ||
-				player.Y != visual.targetY {
-
-				visual.targetX = player.X
-				visual.targetY = player.Y
-
-				visual.remainingTicks = playerInterpolationTicks
-			}
-
-			if visual.remainingTicks > 0 {
-				remaining := float64(visual.remainingTicks)
-
-				visual.x += (visual.targetX - visual.x) / remaining
-
-				visual.y += (visual.targetY - visual.y) / remaining
-
-				visual.remainingTicks--
-			}
+			visual.interpolatePosition(
+				game.lastTick,
+				game.visualTick,
+				player.X,
+				player.Y,
+			)
 		}
 
 		dx := visual.x - previousX
