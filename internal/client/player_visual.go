@@ -21,7 +21,7 @@ const (
 
 	monkeyWalkGracePeriod = 80 * time.Millisecond
 
-	playerInterpolationTicks = 3
+	playerInterpolationTicks = 5
 )
 
 type playerVisual struct {
